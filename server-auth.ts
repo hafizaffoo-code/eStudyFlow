@@ -2,9 +2,17 @@ import firebaseConfig from './firebase-applet-config.json' with { type: 'json' }
 
 const requestWindows = new Map<string, { startedAt: number; count: number }>();
 
+/**
+ * Local emulator sessions (npm run dev:local) can only be checked by the Auth emulator:
+ * `firebase emulators:exec` sets FIREBASE_AUTH_EMULATOR_HOST for the dev server.
+ */
+const AUTH_LOOKUP_BASE = process.env.FIREBASE_AUTH_EMULATOR_HOST
+  ? `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/identitytoolkit.googleapis.com`
+  : 'https://identitytoolkit.googleapis.com';
+
 export async function verifyFirebaseIdToken(token: string): Promise<string | null> {
   const response = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`,
+    `${AUTH_LOOKUP_BASE}/v1/accounts:lookup?key=${firebaseConfig.apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
