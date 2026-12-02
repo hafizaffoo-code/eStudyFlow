@@ -53,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="-ml-1 flex shrink-0 items-center gap-2 rounded-xl p-1 transition-opacity hover:opacity-80"
         >
           <AppLogo size="sm" />
-          <span className="hidden text-base font-extrabold tracking-tight text-[#17181C] min-[380px]:inline">eStudyFlow</span>
+          <span className="hidden text-base font-extrabold tracking-tight text-[#17181C] min-[380px]:inline md:hidden lg:inline">eStudyFlow</span>
         </button>
 
         {/* Desktop navigation */}
@@ -67,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={() => onNavigate(tab.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors ${
+                className={`inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors ${
                   isActive ? 'bg-[#EBF0FF] text-[#0045F9]' : 'text-[#4B5563] hover:bg-gray-100 hover:text-[#17181C]'
                 }`}
               >

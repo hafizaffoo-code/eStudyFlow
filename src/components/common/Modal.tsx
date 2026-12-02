@@ -1,6 +1,8 @@
 import React, { useId } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useModalBehavior } from '../../hooks/useModalBehavior';
+import { withI18n } from '../../context/LanguageContext';
 
 interface ModalProps {
   onClose: () => void;
@@ -16,8 +18,13 @@ interface ModalProps {
 /**
  * Shared dialog: bottom sheet on mobile, centred card from sm up.
  * Closes with Escape, the close button or a click on the backdrop.
+ *
+ * Rendered in a portal on <body> so no page container (stacking context,
+ * transform, overflow) can push it under the mobile bottom navigation.
  */
-export const Modal: React.FC<ModalProps> = ({ onClose, title, description, icon, footer, size = 'md', children }) => {
+export const Modal: React.FC<ModalProps> = props => createPortal(<LocalizedModalSheet {...props} />, document.body);
+
+const ModalSheet: React.FC<ModalProps> = ({ onClose, title, description, icon, footer, size = 'md', children }) => {
   const titleId = useId();
   const dialogProps = useModalBehavior<HTMLDivElement>(true, onClose);
 
@@ -69,3 +76,6 @@ export const Modal: React.FC<ModalProps> = ({ onClose, title, description, icon,
     </div>
   );
 };
+
+// Portal content sits outside the localized tree: localize the sheet explicitly.
+const LocalizedModalSheet = withI18n(ModalSheet);

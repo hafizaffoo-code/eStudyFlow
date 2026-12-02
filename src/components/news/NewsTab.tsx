@@ -331,7 +331,7 @@ export const NewsTab: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
               </div>
               <div className="text-xs text-emerald-800">{selectedArticle.sourceName}</div>
             </div>
-            <span className="text-[11px] text-emerald-700">Dernière vérification : {formatDate(selectedArticle.lastVerified)}</span>
+            <span className="text-[11px] text-emerald-700">{`Dernière vérification : ${formatDate(selectedArticle.lastVerified)}`}</span>
           </div>
         </Modal>
       )}

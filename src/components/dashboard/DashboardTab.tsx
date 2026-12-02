@@ -527,7 +527,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           description={
             <span className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-[#EBF0FF] px-2 py-0.5 text-[11px] font-semibold text-[#0045F9]">
-                {selectedArticle.category.replace('_', ' ').toUpperCase()}
+                {selectedArticle.category.replace(/_/g, ' ').toUpperCase()}
               </span>
               <span>{formattedNewsDate(selectedArticle.date)}</span>
             </span>
@@ -567,7 +567,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </div>
               <div className="text-xs text-emerald-800">{selectedArticle.sourceName}</div>
             </div>
-            <span className="text-[11px] text-emerald-700">Vérifié le {selectedArticle.lastVerified}</span>
+            <span className="text-[11px] text-emerald-700">{`Dernière vérification : ${formattedNewsDate(selectedArticle.lastVerified)}`}</span>
           </div>
         </Modal>
       )}

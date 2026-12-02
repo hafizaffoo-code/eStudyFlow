@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { Download, Smartphone } from 'lucide-react';
 import { Modal } from './Modal';
-import { withI18n } from '../../context/LanguageContext';
-
-// Rendered through a portal, outside the localized tree: localize it explicitly.
-const LocalizedModal = withI18n(Modal);
 import { ui } from './ui';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 
@@ -49,8 +44,8 @@ export const PWAInstallButton: React.FC = () => {
           <span className="hidden sm:inline">Installer</span>
         </button>
 
-        {showIOSGuide && createPortal(
-          <LocalizedModal
+        {showIOSGuide && (
+          <Modal
             onClose={() => setShowIOSGuide(false)}
             icon={<Smartphone className="w-5 h-5" />}
             title="Installer sur iPhone"
@@ -75,8 +70,7 @@ export const PWAInstallButton: React.FC = () => {
                 </div>
               </div>
 
-          </LocalizedModal>,
-          document.body,
+          </Modal>
         )}
       </>
     );

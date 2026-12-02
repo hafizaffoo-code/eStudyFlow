@@ -38,7 +38,7 @@ function MainApp() {
 
   if (isLoading) {
     return (
-      <div role="status" className="min-h-screen bg-[#F8F9FB] flex flex-col items-center justify-center gap-3 p-4">
+      <div role="status" className="min-h-dvh bg-[#F8F9FB] flex flex-col items-center justify-center gap-3 p-4">
         <AppLogo size="lg" />
         <div className="flex items-center gap-2 text-sm text-[#6B7280]">
           <Loader2 className="h-4 w-4 animate-spin text-[#0045F9]" />
@@ -68,7 +68,7 @@ function MainApp() {
   const pendingTasksCount = tasks.filter(t => t.status !== 'completed').length;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#17181C] flex flex-col selection:bg-[#EBF0FF] selection:text-[#0045F9]">
+    <div className="min-h-dvh bg-[#F8F9FB] text-[#17181C] flex flex-col selection:bg-[#EBF0FF] selection:text-[#0045F9]">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0045F9] focus:shadow-lg">Aller au contenu</a>
       {/* Top Header */}
       <Header

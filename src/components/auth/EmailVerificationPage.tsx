@@ -30,7 +30,7 @@ export const EmailVerificationPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FB] flex flex-col items-center justify-center p-4">
+    <div className="min-h-dvh bg-[#F8F9FB] flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#EBF0FF] text-[#0045F9] mb-4">

@@ -13,7 +13,7 @@ interface LandingPageProps {
 export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-[#17181C]">
+    <div className="min-h-dvh bg-[#F8F9FB] text-[#17181C]">
       {/* Header */}
       <header className="sticky top-0 z-40 border-b border-gray-200/70 bg-white/90 pt-safe backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
