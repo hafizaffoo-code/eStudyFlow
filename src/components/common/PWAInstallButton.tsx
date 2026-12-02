@@ -20,11 +20,11 @@ export const PWAInstallButton: React.FC = () => {
         type="button"
         onClick={install}
         aria-label="Installer l'application"
-        className={`${ui.btnSoft} h-9 w-9 px-0 text-xs sm:w-auto sm:px-3`}
+        className={`${ui.btnSoft} h-9 w-9 px-0 text-xs lg:w-auto lg:px-3`}
         title="Installer l'application sur ton smartphone ou ordinateur"
       >
         <Download className="h-4 w-4" />
-        <span className="hidden sm:inline">Installer l'app</span>
+        <span className="hidden lg:inline">Installer l'app</span>
       </button>
     );
   }
@@ -37,11 +37,11 @@ export const PWAInstallButton: React.FC = () => {
           type="button"
           onClick={() => setShowIOSGuide(true)}
           aria-label="Installer sur iPhone / iPad"
-          className={`${ui.btnSoft} h-9 w-9 px-0 text-xs sm:w-auto sm:px-3`}
+          className={`${ui.btnSoft} h-9 w-9 px-0 text-xs lg:w-auto lg:px-3`}
           title="Installer sur iPhone / iPad"
         >
           <Smartphone className="h-4 w-4" />
-          <span className="hidden sm:inline">Installer</span>
+          <span className="hidden lg:inline">Installer</span>
         </button>
 
         {showIOSGuide && (
