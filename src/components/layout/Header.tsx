@@ -53,7 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="-ml-1 flex shrink-0 items-center gap-2 rounded-xl p-1 transition-opacity hover:opacity-80"
         >
           <AppLogo size="sm" />
-          <span className="hidden text-base font-extrabold tracking-tight text-[#17181C] sm:inline md:hidden lg:inline">eStudyFlow</span>
+          <span className="hidden text-base font-extrabold tracking-tight text-[#17181C] min-[360px]:inline md:hidden lg:inline">eStudyFlow</span>
         </button>
 
         {/* Desktop navigation */}
