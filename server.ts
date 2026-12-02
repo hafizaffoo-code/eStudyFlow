@@ -2,7 +2,12 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { AssistantHistoryItem, AssistantProfile, generateAssistantReply } from './assistant-service';
+import {
+  ASSISTANT_BODY_LIMIT_BYTES,
+  AssistantRequestError,
+  generateAssistantReply,
+  parseAssistantRequest,
+} from './assistant-service';
 import { isWithinAssistantRateLimit, verifyFirebaseIdToken } from './server-auth';
 import { getOfficialNewsForLanguage } from './official-news-service';
 
@@ -11,7 +16,7 @@ dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
-app.use(express.json({ limit: '32kb' }));
+app.use(express.json({ limit: ASSISTANT_BODY_LIMIT_BYTES }));
 
 app.get('/api/news', async (req, res) => {
   const requestedLanguage = req.query.lang;
@@ -51,30 +56,16 @@ app.post('/api/assistant', async (req, res) => {
     return;
   }
 
-  const message = req.body?.message;
-  const language = req.body?.language;
-  if (language !== undefined && language !== 'fr' && language !== 'en') {
-    res.status(400).json({ error: 'invalid_language' });
+  let request;
+  try {
+    request = parseAssistantRequest(req.body);
+  } catch (error) {
+    res.status(400).json({ error: error instanceof AssistantRequestError ? error.message : 'invalid_request' });
     return;
   }
-  if (typeof message !== 'string' || !message.trim() || message.length > 2000) {
-    res.status(400).json({ error: 'invalid_message' });
-    return;
-  }
-  const profile = req.body?.profile && typeof req.body.profile === 'object'
-    ? req.body.profile as AssistantProfile
-    : {};
-  const history = Array.isArray(req.body?.history)
-    ? req.body.history.slice(-4).filter((entry: unknown): entry is AssistantHistoryItem =>
-      Boolean(entry)
-      && typeof entry === 'object'
-      && ['user', 'assistant'].includes(String((entry as { role?: unknown }).role))
-      && typeof (entry as { content?: unknown }).content === 'string'
-      && (entry as { content: string }).content.length <= 2000)
-    : [];
 
   try {
-    res.json(await generateAssistantReply(message.trim(), profile, history, language === 'en' ? 'en' : 'fr'));
+    res.json(await generateAssistantReply(request));
   } catch (error) {
     if (error instanceof Error && error.message === 'assistant_not_configured') {
       res.status(503).json({ error: error.message });

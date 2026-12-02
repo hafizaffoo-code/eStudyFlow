@@ -12,13 +12,13 @@ const SIZE_CONFIGS = {
   sm: { box: 'w-7 h-7 sm:w-8 sm:h-8 rounded-xl', img: 'w-7 h-7 sm:w-8 sm:h-8', icon: 'w-4 h-4' },
   md: { box: 'w-9 h-9 sm:w-10 sm:h-10 rounded-xl', img: 'w-9 h-9 sm:w-10 sm:h-10', icon: 'w-5 h-5' },
   lg: { box: 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl', img: 'w-12 h-12 sm:w-14 sm:h-14', icon: 'w-7 h-7' },
-  xl: { box: 'w-16 h-16 sm:w-20 sm:h-20 rounded-3xl', img: 'w-16 h-16 sm:w-20 sm:h-20', icon: 'w-10 h-10' },
+  xl: { box: 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl', img: 'w-16 h-16 sm:w-20 sm:h-20', icon: 'w-10 h-10' },
 };
 
 export const AppLogo: React.FC<AppLogoProps> = ({
   size = 'sm',
   className = '',
-  withGlow = true,
+  withGlow = false,
   alt = 'eStudyFlow Icon',
 }) => {
   const [imageError, setImageError] = useState(false);
@@ -27,7 +27,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
   return (
     <div
       className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden bg-[#0045F9] ${cfg.box} ${
-        withGlow ? 'shadow-md shadow-[#0045F9]/25' : ''
+        withGlow ? 'shadow-md' : ''
       } ${className}`}
     >
       {!imageError ? (

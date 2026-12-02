@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  Newspaper, 
-  ShieldCheck, 
-  ExternalLink, 
-  Calendar, 
-  Tag, 
-  Info, 
+import {
+  Newspaper,
+  ShieldCheck,
+  ExternalLink,
+  Calendar,
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
   X,
-  Search
+  Search,
 } from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { ui } from '../common/ui';
 import { NewsItem } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
 import { hasDistinctArticleContent } from '../../services/newsContent';
@@ -30,7 +33,7 @@ const getCategoryLabel = (category: NewsItem['category'], language: 'fr' | 'en')
   return labels[category];
 };
 
-export const NewsTab: React.FC = () => {
+export const NewsTab: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   const { language } = useLanguage();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -118,23 +121,30 @@ export const NewsTab: React.FC = () => {
   });
 
   return (
-    <div className="space-y-5 pb-24 animate-in fade-in duration-200">
-      
+    <div className="mx-auto max-w-3xl space-y-4 animate-in fade-in">
+
+      {onBack && (
+        <button type="button" onClick={onBack} className={`${ui.btnGhost} ${ui.sizeSm} -ml-2`}>
+          <ChevronLeft className="h-4 w-4" />
+          <span>Accueil</span>
+        </button>
+      )}
+
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-black text-[#17181C]">Actualités & Sources</h1>
-        <p className="text-xs text-[#6B7280] mt-0.5">
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#17181C] sm:text-3xl">Actualités & Sources</h1>
+        <p className="mt-1 text-sm text-[#6B7280]">
           Informations administratives vérifiées auprès des autorités françaises
         </p>
       </div>
 
       {/* Official Sourcing Guarantee Banner */}
-      <div className="p-3.5 rounded-2xl bg-white border border-gray-100 shadow-xs flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2 text-[#22A06B] font-bold">
-          <ShieldCheck className="w-4 h-4 flex-shrink-0" />
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-2.5 text-xs">
+        <div className="flex items-center gap-2 font-semibold text-emerald-700">
+          <ShieldCheck className="h-4 w-4 shrink-0" />
           <span>Sources publiques officielles</span>
         </div>
-        <span className="text-[11px] text-[#6B7280]">
+        <span className="text-right text-[11px] text-[#6B7280]">
           {updatedAt
             ? `Mis à jour ${formatDate(updatedAt)}${isStale ? ' · cache' : ''}`
             : 'Actualisation…'}
@@ -147,21 +157,23 @@ export const NewsTab: React.FC = () => {
         </p>
       )}
       {unavailableSources.length > 0 && (
-        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <p role="status" className={ui.alertWarning}>
           Sources temporairement indisponibles : {unavailableSources.join(', ')}.
         </p>
       )}
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+        <div className={`${ui.alertError} flex items-center justify-between gap-3`}>
           <p role="alert">{error}</p>
           <button
             type="button"
+            disabled={loading}
             onClick={() => {
               setLoading(true);
               setRefreshKey(key => key + 1);
             }}
-            className="shrink-0 font-bold text-[#0045F9]"
+            className={`${ui.link} shrink-0`}
           >
+            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             Réessayer
           </button>
         </div>
@@ -169,27 +181,36 @@ export const NewsTab: React.FC = () => {
 
       {/* Search Input */}
       <div className="relative">
-        <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         <input
-          type="text"
+          type="search"
+          aria-label="Rechercher une actualité ou démarche..."
           placeholder="Rechercher une actualité ou démarche..."
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
-          className="w-full pl-9 pr-3 py-2 bg-white rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+          className={`${ui.input} pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`}
         />
+        {searchQuery && (
+          <button
+            type="button"
+            aria-label="Effacer la recherche"
+            onClick={() => setSearchQuery('')}
+            className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Category Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar text-xs">
+      <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
         {categories.map(cat => (
           <button
             key={cat.id}
+            type="button"
+            aria-pressed={selectedCategory === cat.id}
             onClick={() => setSelectedCategory(cat.id)}
-            className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition ${
-              selectedCategory === cat.id
-                ? 'bg-[#0045F9] text-white shadow-xs'
-                : 'bg-white text-[#6B7280] border border-gray-200 hover:bg-gray-50'
-            }`}
+            className={`${ui.chip} ${selectedCategory === cat.id ? ui.chipActive : ui.chipIdle}`}
           >
             {cat.label}
           </button>
@@ -198,118 +219,121 @@ export const NewsTab: React.FC = () => {
 
       {/* News Articles Feed */}
       <div className="space-y-3">
-        {loading && <p className="py-8 text-center text-xs text-[#6B7280]">Chargement des actualités…</p>}
+        {loading && filteredNews.length === 0 && (
+          <div role="status" aria-label="Chargement des actualités…" className="space-y-3">
+            {[0, 1, 2].map(index => (
+              <div key={index} className={`${ui.card} animate-pulse space-y-2.5 p-5`}>
+                <div className="h-3 w-24 rounded bg-gray-100" />
+                <div className="h-4 w-4/5 rounded bg-gray-100" />
+                <div className="h-3 w-full rounded bg-gray-100" />
+              </div>
+            ))}
+          </div>
+        )}
         {filteredNews.map(item => (
           <button
             type="button"
             key={item.id}
             onClick={() => setSelectedArticle(item)}
-            className="block w-full rounded-3xl border border-gray-100 bg-white p-5 text-left shadow-xs transition hover:border-gray-200 group"
+            className={`${ui.cardInteractive} group block w-full p-5`}
           >
-            <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 ${
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                 item.importance === 'urgent'
-                  ? 'bg-red-100 text-[#E5484D]'
+                  ? 'bg-red-50 text-red-700'
                   : item.importance === 'recommended'
-                  ? 'bg-blue-100 text-[#0045F9]'
-                  : 'bg-gray-100 text-[#6B7280]'
+                  ? 'bg-[#EBF0FF] text-[#0045F9]'
+                  : 'bg-gray-100 text-[#4B5563]'
               }`}>
-                {item.importance === 'urgent' && <AlertCircle className="w-3 h-3" />}
+                {item.importance === 'urgent' && <AlertCircle className="h-3 w-3" />}
                 {item.importance === 'urgent' ? 'Important' : 'Information'}
               </span>
 
-              <span className="text-[11px] text-gray-400 flex items-center gap-1">
-                <Calendar className="w-3 h-3" />
+              <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                <Calendar className="h-3 w-3" />
                 {formatDate(item.date)}
               </span>
             </div>
 
-            <h3 className="text-base font-bold text-[#17181C] group-hover:text-[#0045F9] transition leading-snug">
+            <h3 className="text-base font-bold leading-snug text-[#17181C] transition-colors group-hover:text-[#0045F9]">
               {item.title}
             </h3>
 
-            <p className="text-xs text-[#6B7280] mt-1.5 line-clamp-2 leading-relaxed">
+            <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[#6B7280]">
               {item.summary}
             </p>
 
-            <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-100 text-[11px]">
-              <div className="flex items-center gap-1 text-[#22A06B] font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>{item.sourceName}</span>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100 pt-3 text-xs">
+              <div className="flex min-w-0 items-center gap-1 font-medium text-emerald-700">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{item.sourceName}</span>
               </div>
-              <span className="text-gray-400">Vérifié le {formatDate(item.lastVerified)}</span>
+              <span className="flex shrink-0 items-center gap-0.5 font-semibold text-[#0045F9]">
+                Lire <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </div>
           </button>
         ))}
         {!loading && filteredNews.length === 0 && (
-          <p className="rounded-2xl bg-white p-6 text-center text-xs text-[#6B7280]">
+          <div className={ui.emptyState}>
+            <Newspaper className="mx-auto mb-2 h-6 w-6 text-gray-300" />
             Aucune actualité officielle ne correspond à ta recherche.
-          </p>
+          </div>
         )}
       </div>
 
       {/* Article Detail Modal */}
       {selectedArticle && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3.5 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-5 sm:p-8 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto ios-scroll animate-in zoom-in-95">
-            <button
-              onClick={() => setSelectedArticle(null)}
-              className="absolute top-5 right-5 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2 mb-3">
-              <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#0045F9] text-[10px] font-bold">
+        <Modal
+          onClose={() => setSelectedArticle(null)}
+          icon={<Newspaper className="h-5 w-5" />}
+          title={selectedArticle.title}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[#EBF0FF] px-2 py-0.5 text-[11px] font-semibold text-[#0045F9]">
                 {getCategoryLabel(selectedArticle.category, language)}
               </span>
-              <span className="text-xs text-gray-400">{formatDate(selectedArticle.date)}</span>
-            </div>
-
-            <h2 className="text-lg md:text-xl font-bold text-[#17181C] leading-snug mb-3">
-              {selectedArticle.title}
-            </h2>
-
-            <div className="p-3 bg-[#F8F9FB] rounded-xl text-xs text-[#17181C] font-semibold mb-4 leading-relaxed">
-              {selectedArticle.summary}
-            </div>
-
-            {hasDistinctArticleContent(selectedArticle.summary, selectedArticle.content) && (
-              <div className="text-xs text-[#6B7280] leading-relaxed space-y-3 mb-6">
-                <p>{selectedArticle.content}</p>
-              </div>
-            )}
-
-            <div className="p-3.5 rounded-2xl bg-green-50 border border-green-200 flex items-center justify-between gap-3 text-xs mb-4">
-              <div>
-                <div className="font-bold text-green-900 flex items-center gap-1">
-                  <ShieldCheck className="w-4 h-4 text-[#22A06B]" />
-                  Source certifiée
-                </div>
-                <div className="text-[11px] text-green-800">{selectedArticle.sourceName}</div>
-              </div>
-              <span className="text-[10px] text-green-700">Dernière vérification : {formatDate(selectedArticle.lastVerified)}</span>
-            </div>
-
-            <div className="flex items-center justify-end gap-2">
-              <button
-                onClick={() => setSelectedArticle(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100"
-              >
+              <span>{formatDate(selectedArticle.date)}</span>
+            </span>
+          }
+          footer={
+            <>
+              <button type="button" onClick={() => setSelectedArticle(null)} className={`${ui.btnGhost} ${ui.sizeMd}`}>
                 Fermer
               </button>
               <a
                 href={selectedArticle.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-xs font-bold transition shadow-xs"
+                className={`${ui.btnPrimary} ${ui.sizeMd}`}
               >
                 <span>Accéder au site officiel</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="h-4 w-4" />
               </a>
+            </>
+          }
+        >
+          <p className="mb-4 rounded-xl border border-gray-100 bg-[#F8F9FB] p-3.5 text-sm font-medium leading-relaxed text-[#17181C]">
+            {selectedArticle.summary}
+          </p>
+
+          {hasDistinctArticleContent(selectedArticle.summary, selectedArticle.content) && (
+            <div className="mb-5 space-y-3 text-sm leading-relaxed text-[#4B5563]">
+              <p>{selectedArticle.content}</p>
             </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3.5 text-xs">
+            <div>
+              <div className="flex items-center gap-1 font-semibold text-emerald-900">
+                <ShieldCheck className="h-4 w-4 text-[#22A06B]" />
+                Source certifiée
+              </div>
+              <div className="text-xs text-emerald-800">{selectedArticle.sourceName}</div>
+            </div>
+            <span className="text-[11px] text-emerald-700">Dernière vérification : {formatDate(selectedArticle.lastVerified)}</span>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

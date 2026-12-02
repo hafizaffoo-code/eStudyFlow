@@ -1,7 +1,9 @@
 import React from 'react';
-import { ArrowRight, CheckCircle2, Globe2, ShieldCheck, Users, Target, BookOpen, Calendar, Bell } from 'lucide-react';
+import { ArrowRight, Briefcase, CalendarDays, HeartPulse, House, ShieldCheck } from 'lucide-react';
 import { AppLogo } from '../common/AppLogo';
-import { useLanguage } from '../../context/LanguageContext';
+import { AssistantRobotIcon } from '../common/AssistantRobotIcon';
+import { LanguageSwitch } from '../common/LanguageSwitch';
+import { ui } from '../common/ui';
 
 interface LandingPageProps {
   onLogin: () => void;
@@ -9,37 +11,24 @@ interface LandingPageProps {
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister }) => {
-  const { language, setLanguage } = useLanguage();
+  const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
   return (
     <div className="min-h-screen bg-[#F8F9FB] text-[#17181C]">
       {/* Header */}
-      <header className="border-b border-gray-200 bg-white/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-40 border-b border-gray-200/70 bg-white/90 pt-safe backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={scrollToTop}
+            aria-label="eStudyFlow, retour en haut de la page"
+            className="-ml-1 flex items-center gap-2 rounded-xl p-1 transition-opacity hover:opacity-80"
+          >
             <AppLogo size="sm" />
             <span className="text-lg font-bold text-[#17181C]">eStudyFlow</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center rounded-lg border border-gray-200 p-0.5" aria-label="App language">
-              {(['fr', 'en'] as const).map(option => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-label={option === 'fr' ? 'Français' : 'English'}
-                  aria-pressed={language === option}
-                  onClick={() => void setLanguage(option)}
-                  className={`min-h-8 rounded-md px-2 text-[10px] font-bold transition ${
-                    language === option ? 'bg-[#EBF0FF] text-[#0045F9]' : 'text-[#6B7280] hover:bg-gray-50'
-                  }`}
-                >
-                  {option.toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={onLogin}
-              className="px-4 py-2 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-xs sm:text-sm font-semibold shadow-md shadow-blue-500/20 transition"
-            >
+          </button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LanguageSwitch />
+            <button type="button" onClick={onLogin} className={`${ui.btnPrimary} ${ui.sizeSm}`}>
               Se connecter
             </button>
           </div>
@@ -54,21 +43,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister })
             <span className="block whitespace-nowrap">en France, <span className="text-[#0045F9]">simplifié</span></span>
           </h1>
           
-          <p className="text-base sm:text-lg text-[#6B7280] max-w-2xl mx-auto mb-8 sm:mb-10">
+          <p className="text-base sm:text-lg text-[#4B5563] max-w-2xl mx-auto mb-8 sm:mb-10">
             Les bonnes démarches, au bon moment, selon ta situation.
           </p>
           
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
             <button
+              type="button"
               onClick={onRegister}
-              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-sm font-semibold shadow-lg shadow-blue-500/25 transition flex items-center justify-center gap-2"
+              className={`${ui.btnPrimary} ${ui.sizeLg} group w-full sm:w-auto sm:px-8`}
             >
               Créer mon compte
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
             </button>
             <button
+              type="button"
               onClick={onLogin}
-              className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-white hover:bg-gray-50 text-[#17181C] text-sm font-semibold border border-gray-200 transition"
+              className={`${ui.btnSecondary} ${ui.sizeLg} w-full sm:w-auto sm:px-8`}
             >
               Se connecter
             </button>
@@ -77,40 +68,40 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister })
       </section>
 
       {/* Features Section */}
-      <section className="py-12 sm:py-16 px-4 sm:px-6 bg-white">
+      <section className="py-12 sm:py-16 px-4 sm:px-6 bg-white border-y border-gray-100">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-2xl sm:text-3xl font-bold text-center text-[#17181C] mb-10 sm:mb-12">
             Tout ce dont tu as besoin
           </h2>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             <FeatureCard
-              icon={<ShieldCheck className="w-6 h-6" />}
+              icon={<ShieldCheck className="w-5 h-5" />}
               title="Titre de séjour & Visa"
               description="Échéances de renouvellement ANEF et suivi des démarches administratives dans ton espace"
             />
             <FeatureCard
-              icon={<BookOpen className="w-6 h-6" />}
+              icon={<House className="w-5 h-5" />}
               title="CAF & Logement"
               description="Guide pour ton APL et toutes les démarches liées à ton logement"
             />
             <FeatureCard
-              icon={<Globe2 className="w-6 h-6" />}
+              icon={<HeartPulse className="w-5 h-5" />}
               title="Sécurité Sociale"
               description="Affiliation Ameli 100% gratuite et suivi de ta Carte Vitale"
             />
             <FeatureCard
-              icon={<Target className="w-6 h-6" />}
+              icon={<Briefcase className="w-5 h-5" />}
               title="Travail étudiant"
               description="Suivi des 964h/an, contrats compatibles et autorisation de travail"
             />
             <FeatureCard
-              icon={<Calendar className="w-6 h-6" />}
+              icon={<CalendarDays className="w-5 h-5" />}
               title="Calendrier personnalisé"
               description="Toutes tes échéances administratives en un seul endroit"
             />
             <FeatureCard
-              icon={<Users className="w-6 h-6" />}
+              icon={<AssistantRobotIcon className="w-5 h-5" />}
               title="Assistant IA"
               description="eStudy AI répond à tes questions sur les démarches en France"
             />
@@ -146,20 +137,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLogin, onRegister })
       </section>
 
       {/* CTA Section */}
-      <section className="py-12 sm:py-20 px-4 sm:px-6 bg-gradient-to-br from-[#0045F9] to-[#0036C8] text-white">
+      <section className="py-12 sm:py-20 px-4 sm:px-6 bg-[#0045F9] text-white">
         <div className="max-w-4xl mx-auto text-center">
           <h2 className="text-2xl sm:text-3xl font-bold mb-4">
             Prêt à simplifier ta vie étudiante en France ?
           </h2>
-          <p className="text-blue-100 mb-8 text-base sm:text-lg">
+          <p className="text-white/80 mb-8 text-base sm:text-lg">
             Crée ton compte et garde tes informations dans ton espace personnel
           </p>
           <button
+            type="button"
             onClick={onRegister}
-            className="px-8 py-3.5 rounded-xl bg-white hover:bg-gray-50 text-[#0045F9] text-sm font-semibold shadow-lg transition inline-flex items-center gap-2"
+            className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-8 text-sm font-semibold text-[#0045F9] transition-colors hover:bg-[#EBF0FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             Commencer gratuitement
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
       </section>
@@ -188,12 +180,12 @@ interface FeatureCardProps {
 
 const FeatureCard: React.FC<FeatureCardProps> = ({ icon, title, description }) => {
   return (
-    <div className="p-6 rounded-2xl bg-[#F8F9FB] border border-gray-100 hover:border-[#0045F9] hover:shadow-md transition group">
-      <div className="w-12 h-12 rounded-xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center mb-4 group-hover:bg-[#0045F9] group-hover:text-white transition">
+    <div className="p-6 rounded-2xl bg-[#F8F9FB] border border-gray-100">
+      <div className="w-11 h-11 rounded-xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center mb-4">
         {icon}
       </div>
-      <h3 className="text-base font-bold text-[#17181C] mb-2">{title}</h3>
-      <p className="text-sm text-[#6B7280]">{description}</p>
+      <h3 className="text-base font-bold text-[#17181C] mb-1.5">{title}</h3>
+      <p className="text-sm leading-relaxed text-[#6B7280]">{description}</p>
     </div>
   );
 };
@@ -207,7 +199,7 @@ interface StepCardProps {
 const StepCard: React.FC<StepCardProps> = ({ number, title, description }) => {
   return (
     <div className="text-center">
-      <div className="w-16 h-16 rounded-full bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center text-2xl font-bold mx-auto mb-4">
+      <div className="w-12 h-12 rounded-full bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center text-lg font-bold mx-auto mb-4">
         {number}
       </div>
       <h3 className="text-lg font-bold text-[#17181C] mb-2">{title}</h3>

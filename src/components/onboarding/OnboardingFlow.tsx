@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { COUNTRIES, FRENCH_CITIES, CountryInfo } from '../../data/referenceData';
 import { StudentProfile, StudentStatus, VisaType, StudyLevel, EmploymentGoal } from '../../types';
 import { AppLogo } from '../common/AppLogo';
+import { FEATURES } from '../../config/features';
 
 interface OnboardingFlowProps {
   onComplete: () => void;
@@ -183,7 +184,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
             <AppLogo size="xs" className="w-5 h-5 rounded-md" />
             <span className="text-[11px] sm:text-xs font-extrabold text-[#17181C] whitespace-nowrap">eStudyFlow • Parcours France</span>
           </div>
-          <span className="text-[10px] sm:text-xs font-bold text-[#0045F9] shrink-0">Étape {step} sur {totalSteps}</span>
+          <span className="text-[11px] sm:text-xs font-bold text-[#0045F9] shrink-0">Étape {step} sur {totalSteps}</span>
         </div>
 
         <div className="relative py-2">
@@ -211,7 +212,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   >
                     {isPast ? <Check className="w-4 h-4" /> : s.num}
                   </div>
-                  <span className={`text-[10px] font-bold mt-1 hidden sm:block ${
+                  <span className={`text-[11px] font-bold mt-1 hidden sm:block ${
                     isCurrent ? 'text-[#0045F9]' : 'text-gray-400'
                   }`}>
                     {s.title}
@@ -222,7 +223,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
           </div>
         </div>
         {saving && (
-          <div className="text-center text-[10px] text-[#6B7280] flex items-center justify-center gap-1">
+          <div className="text-center text-[11px] text-[#6B7280] flex items-center justify-center gap-1">
             <Clock className="w-3 h-3 animate-spin" />
             <span>Sauvegarde en cours...</span>
           </div>
@@ -230,7 +231,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
       </div>
 
       {/* Contenu principal par étape */}
-      <div className="bg-white rounded-3xl p-5 sm:p-8 shadow-xs border border-gray-100 flex-1 flex flex-col justify-between mb-3 sm:mb-4 animate-in fade-in slide-in-from-right-4 duration-200">
+      <div className="bg-white rounded-2xl p-5 sm:p-8 shadow-xs border border-gray-100 flex-1 flex flex-col justify-between mb-3 sm:mb-4 animate-in fade-in slide-in-from-right-4 duration-200">
         
         {/* ÉTAPE 1 : Provenance */}
         {step === 1 && (
@@ -256,7 +257,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   value={displayName}
                   onChange={e => setDisplayName(e.target.value)}
                   placeholder="Ex: Alex"
-                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
             </div>
@@ -278,7 +279,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   value={searchCountry}
                   onChange={(e) => setSearchCountry(e.target.value)}
                   placeholder="Rechercher ton pays..."
-                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] bg-gray-50/50"
+                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10 bg-gray-50/50"
                 />
                 {searchCountry && (
                   <button
@@ -329,10 +330,10 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                         <span className="text-xl shrink-0">{c.flag}</span>
                         <div className="min-w-0">
                           <div className="text-xs truncate">{c.name}</div>
-                          <div className="text-[10px] text-gray-500 truncate flex items-center gap-1">
+                          <div className="text-[11px] text-gray-500 truncate flex items-center gap-1">
                             <span>{c.continent}</span>
                             {c.isEU && (
-                              <span className="px-1 py-0.2 rounded bg-blue-100 text-blue-700 font-bold text-[9px]">
+                              <span className="px-1 py-0.2 rounded bg-blue-100 text-blue-700 font-bold text-[11px]">
                                 UE
                               </span>
                             )}
@@ -489,7 +490,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   value={school}
                   onChange={e => setSchool(e.target.value)}
                   placeholder="Ex: Sorbonne Université"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
 
@@ -499,7 +500,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   <select
                     value={studyLevel}
                     onChange={e => setStudyLevel(e.target.value as StudyLevel)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                   >
                     <option value="Autre">Non déterminé</option>
                     <option value="Licence">Licence</option>
@@ -542,7 +543,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   value={studyField}
                   onChange={e => setStudyField(e.target.value)}
                   placeholder="Ex: Informatique, Droit, Commerce..."
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
             </div>
@@ -629,7 +630,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   type="date"
                   value={arrivalDate}
                   onChange={e => setArrivalDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
               <div>
@@ -638,7 +639,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   type="date"
                   value={permitExpiryDate}
                   onChange={e => setPermitExpiryDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
             </div>
@@ -676,7 +677,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {[
-                { id: 'job_etudiant' as EmploymentGoal, label: 'Trouver un job étudiant', desc: 'Contrats compatibles et suivi d&apos;heures' },
+                { id: 'job_etudiant' as EmploymentGoal, label: 'Trouver un job étudiant', desc: FEATURES.jobs ? 'Contrats compatibles et suivi d’heures' : 'Tes droits pour travailler en règle' },
                 { id: 'caf' as EmploymentGoal, label: 'Aide au logement CAF', desc: 'Demande APL dès signature du bail' },
                 { id: 'assurance_maladie' as EmploymentGoal, label: 'Sécurité Sociale', desc: 'Affiliation Ameli et Carte Vitale' },
                 { id: 'comprendre_titre' as EmploymentGoal, label: 'Renouvellement titre', desc: 'Dépôt ANEF 2 à 4 mois avant' },
@@ -697,7 +698,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
                   >
                     <div>
                       <div className="text-xs font-bold text-[#17181C]">{item.label}</div>
-                      <div className="text-[10px] text-[#6B7280]">{item.desc}</div>
+                      <div className="text-[11px] text-[#6B7280]">{item.desc}</div>
                     </div>
                     {isSelected && <CheckCircle2 className="w-4 h-4 text-[#0045F9] flex-shrink-0 ml-1.5 mt-0.5" />}
                   </button>
@@ -724,7 +725,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
             <button
               type="button"
               onClick={() => setStep(step + 1)}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-xs font-bold shadow-md shadow-blue-500/20 transition active:scale-95"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-xs font-bold shadow-md transition active:scale-95"
             >
               <span>Continuer</span>
               <ArrowRight className="w-4 h-4" />
@@ -734,7 +735,7 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete }) =>
               type="button"
               onClick={handleFinish}
               disabled={isFinishing}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0038D1] to-[#0045F9] hover:from-[#002699] hover:to-[#0036C8] text-white text-xs font-bold shadow-lg shadow-blue-500/25 transition active:scale-95 disabled:opacity-50"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0038D1] to-[#0045F9] hover:from-[#002699] hover:to-[#0036C8] text-white text-xs font-bold shadow-lg transition active:scale-95 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
               <span>{isFinishing ? 'Finalisation...' : 'Découvrir eStudyFlow'}</span>

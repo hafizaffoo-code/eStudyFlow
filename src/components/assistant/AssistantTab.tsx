@@ -1,16 +1,79 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  Send, 
-  User, 
-  ExternalLink, 
-  ShieldCheck, 
-  RotateCcw, 
+import {
+  Send,
+  ExternalLink,
+  ShieldCheck,
+  RotateCcw,
+  Loader2,
 } from 'lucide-react';
+import { ui } from '../common/ui';
 import { useAuth } from '../../context/AuthContext';
 import { collection, deleteDoc, doc, getDocs, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { AssistantRobotIcon } from '../common/AssistantRobotIcon';
 import { useLanguage } from '../../context/LanguageContext';
+import { COUNTRIES } from '../../data/referenceData';
+import { getWorkHoursInPeriod, getWorkHoursPeriod } from '../../services/rulesEngine';
+import type { JobApplication, StudentProfile, UserDocumentItem, UserTask, WorkLog } from '../../types';
+import { ChatMarkdown } from './ChatMarkdown';
+
+/** Everything eStudy AI needs to know about the student's situation, without identifiers or contact details. */
+function buildAssistantContext(
+  profile: StudentProfile | null,
+  tasks: UserTask[],
+  workLogs: WorkLog[],
+  documents: UserDocumentItem[],
+  applications: JobApplication[],
+) {
+  const country = COUNTRIES.find(item =>
+    (profile?.nationalityCode && item.code === profile.nationalityCode) || item.name === profile?.nationality);
+  const openTasks = tasks
+    .filter(task => task.status !== 'completed')
+    .sort((a, b) => Number(Boolean(b.isUrgent)) - Number(Boolean(a.isUrgent))
+      || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'))
+    .slice(0, 20)
+    .map(task => ({ title: task.title, status: task.status, dueDate: task.dueDate, isUrgent: task.isUrgent }));
+  const applicationCounts = applications.reduce<Record<string, number>>((counts, application) => {
+    counts[application.status] = (counts[application.status] || 0) + 1;
+    return counts;
+  }, {});
+
+  return {
+    profile: profile ? {
+      displayName: profile.displayName || profile.username,
+      nationality: profile.nationality,
+      nationalityRegime: country?.regimeNotes,
+      residenceCountry: profile.residenceCountry,
+      city: profile.city,
+      postalCode: profile.postalCode,
+      arrivalDate: profile.arrivalDate,
+      visaType: profile.visaType,
+      residencePermitType: profile.residencePermitType,
+      permitExpiryDate: profile.permitExpiryDate,
+      school: profile.school,
+      studyLevel: profile.studyLevel,
+      studyField: profile.studyField,
+      formationType: profile.formationType,
+      studyYear: profile.studyYear,
+      housingStatus: profile.housingStatus,
+      healthInsuranceStatus: profile.healthInsuranceStatus,
+      studentStatus: profile.studentStatus,
+      employmentGoals: profile.employmentGoals,
+      annualWorkHoursLimit: profile.annualWorkHoursLimit,
+    } : {},
+    ...(() => {
+      const period = getWorkHoursPeriod(profile?.permitExpiryDate);
+      return {
+        workHoursThisYear: getWorkHoursInPeriod(workLogs, period),
+        workHoursPeriod: { start: period.start, end: period.end, basis: period.basis },
+      };
+    })(),
+    openTasks,
+    completedTaskCount: tasks.length - tasks.filter(task => task.status !== 'completed').length,
+    documents: documents.slice(0, 20).map(item => ({ label: item.label, status: item.status, expiryDate: item.expiryDate })),
+    applications: applicationCounts,
+  };
+}
 
 interface ChatMessage {
   id: string;
@@ -21,7 +84,7 @@ interface ChatMessage {
 }
 
 export const AssistantTab: React.FC = () => {
-  const { profile, user } = useAuth();
+  const { profile, user, tasks, workLogs, documents, applications } = useAuth();
   const { language } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -29,13 +92,21 @@ export const AssistantTab: React.FC = () => {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  // The reset button asks for a second click, then disarms itself after a few seconds.
+  useEffect(() => {
+    if (!confirmReset) return;
+    const timer = window.setTimeout(() => setConfirmReset(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmReset]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const initialGreeting: ChatMessage = {
     id: 'welcome',
     sender: 'assistant',
     text: language === 'en'
-      ? `Hello ${profile?.displayName || profile?.username || ''}! 👋
+      ? `Hello ${profile?.displayName || profile?.username || ''}!
 
 I’m **eStudy AI**, your personal assistant for navigating procedures in France.
 
@@ -46,7 +117,7 @@ Your profile information is used to tailor answers:
 - Permit expiry: **${profile?.permitExpiryDate || 'not provided'}**
 
 Ask about your residence permit, CAF, health insurance, work, or studies. Verify important information with official sources.`
-      : `Bonjour ${profile?.displayName || profile?.username || ''} ! 👋
+      : `Bonjour ${profile?.displayName || profile?.username || ''} !
 
 Je suis **eStudy AI**, ton assistant personnel pour toutes tes démarches en France.
 
@@ -129,7 +200,7 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
         ...userMsg,
         createdAt: Date.now(),
       });
-      setMessages(prev => [...prev, userMsg]);
+      setMessages(prev => (prev.some(m => m.id === userMsg.id) ? prev : [...prev, userMsg])); // the Firestore listener may have added it already
       const token = await user.getIdToken();
       const response = await fetch('/api/assistant', {
         method: 'POST',
@@ -139,9 +210,12 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
         },
         body: JSON.stringify({
           message: text,
-          profile,
           language,
-          history: messages.slice(-4).map(m => ({ role: m.sender, content: m.text })),
+          context: buildAssistantContext(profile, tasks, workLogs, documents, applications),
+          history: messages
+            .filter(m => m.id !== 'welcome')
+            .slice(-16)
+            .map(m => ({ role: m.sender, content: m.text })),
         }),
       });
 
@@ -160,7 +234,7 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
         ...botMsg,
         createdAt: Date.now(),
       });
-      setMessages(prev => [...prev, botMsg]);
+      setMessages(prev => (prev.some(m => m.id === botMsg.id) ? prev : [...prev, botMsg])); // the Firestore listener may have added it already
     } catch (error) {
       console.error('Assistant call failed:', error);
       const code = error instanceof Error ? error.message : 'assistant_request_failed';
@@ -176,6 +250,11 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
 
   const handleReset = async () => {
     if (!user || isResetting) return;
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setConfirmReset(false);
     setIsResetting(true);
     setChatError(null);
     try {
@@ -191,26 +270,42 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
   };
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-150px)] max-h-[850px] pb-3 animate-in fade-in duration-200">
-      
-      <div className="mb-2 flex flex-shrink-0 justify-end">
+    <div className="mx-auto flex h-[calc(100dvh-12rem)] max-w-3xl flex-col animate-in fade-in md:h-[calc(100dvh-10rem)]">
+
+      <div className="mb-3 flex shrink-0 items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className={ui.iconTile}>
+            <AssistantRobotIcon className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold leading-tight text-[#17181C]">eStudy AI</h1>
+            <p className="text-xs text-[#6B7280]">
+              L’historique est sauvegardé dans ton compte. Évite de saisir des informations sensibles.
+            </p>
+          </div>
+        </div>
         <button
+          type="button"
           onClick={() => void handleReset()}
-          disabled={isResetting || !historyLoaded}
-          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition disabled:opacity-50"
+          disabled={isResetting || !historyLoaded || messages.length <= 1}
+          className={`${confirmReset ? ui.btnDanger : ui.btnGhost} ${ui.sizeSm} shrink-0`}
           title="Réinitialiser la conversation"
         >
-          <RotateCcw className="w-4 h-4" />
+          {isResetting ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+          <span className="hidden sm:inline">{confirmReset ? 'Confirmer l’effacement' : 'Nouvelle conversation'}</span>
+          {confirmReset && <span className="sm:hidden">Confirmer</span>}
         </button>
       </div>
-      <p className="mb-2 text-[10px] text-[#6B7280]">
-        L’historique est sauvegardé dans ton compte. Évite de saisir des informations sensibles.
-      </p>
-      {chatError && <p role="alert" className="mb-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{chatError}</p>}
+      {chatError && <p role="alert" className={`mb-3 shrink-0 ${ui.alertError}`}>{chatError}</p>}
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto space-y-3.5 pr-1 mb-3">
-        {!historyLoaded && <p className="py-8 text-center text-xs text-[#6B7280]">Chargement de la conversation…</p>}
+      <div className="-mx-1 mb-3 flex-1 space-y-4 overflow-y-auto px-1" aria-live="polite">
+        {!historyLoaded && (
+          <p role="status" className="flex items-center justify-center gap-2 py-8 text-sm text-[#6B7280]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#0045F9]" />
+            Chargement de la conversation…
+          </p>
+        )}
         {messages.map(msg => {
           const isBot = msg.sender === 'assistant';
           return (
@@ -219,22 +314,24 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
               className={`flex items-start gap-2.5 ${isBot ? 'justify-start' : 'justify-end'}`}
             >
               {isBot && (
-                <div className="w-8 h-8 rounded-xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center flex-shrink-0 mt-0.5">
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF0FF] text-[#0045F9]">
                   <AssistantRobotIcon className="w-4 h-4" />
                 </div>
               )}
 
-              <div className={`max-w-[85%] md:max-w-[75%] rounded-2xl p-4 text-xs leading-relaxed ${
+              <div className={`max-w-[88%] rounded-2xl px-4 py-3 text-sm leading-relaxed md:max-w-[78%] ${
                 isBot
-                  ? 'bg-white border border-gray-100 text-[#17181C] shadow-xs'
-                  : 'bg-[#0045F9] text-white font-medium shadow-md shadow-blue-500/10'
+                  ? 'rounded-tl-md border border-gray-100 bg-white text-[#17181C] shadow-xs'
+                  : 'rounded-tr-md bg-[#0045F9] text-white'
               }`}>
-                <div className="whitespace-pre-wrap">{msg.text}</div>
+                {isBot
+                  ? <ChatMarkdown text={msg.text} />
+                  : <div className="whitespace-pre-wrap">{msg.text}</div>}
 
                 {/* Sources if present */}
                 {msg.sources && msg.sources.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-gray-100 text-[11px]">
-                    <div className="font-bold text-[#22A06B] flex items-center gap-1 mb-1.5">
+                  <div className="mt-3 border-t border-gray-100 pt-2.5 text-xs">
+                    <div className="mb-1.5 flex items-center gap-1 font-semibold text-emerald-700">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>Sources officielles citées :</span>
                     </div>
@@ -245,23 +342,23 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
                           href={s.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-50 hover:bg-gray-100 text-gray-700 font-semibold border border-gray-200 transition"
+                          className="inline-flex max-w-full items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1 font-medium text-[#374151] transition-colors hover:border-[#0045F9]/40 hover:text-[#0045F9]"
                         >
-                          <span className="truncate max-w-[180px]">{s.title}</span>
-                          <ExternalLink className="w-2.5 h-2.5 text-gray-400" />
+                          <span className="max-w-[200px] truncate">{s.title}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0 text-gray-400" />
                         </a>
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className={`text-[10px] mt-1 text-right ${isBot ? 'text-gray-400' : 'text-white/70'}`}>
+                <div className={`text-[11px] mt-1 text-right ${isBot ? 'text-gray-400' : 'text-white/70'}`}>
                   {msg.timestamp}
                 </div>
               </div>
 
               {!isBot && (
-                <div className="w-8 h-8 rounded-xl bg-gray-200 text-gray-700 flex items-center justify-center flex-shrink-0 mt-0.5 font-bold text-xs">
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-200 text-xs font-bold text-gray-700">
                   {(profile?.displayName || profile?.username || 'U').charAt(0).toUpperCase()}
                 </div>
               )}
@@ -271,14 +368,12 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
 
         {isLoading && (
           <div className="flex items-start gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center flex-shrink-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EBF0FF] text-[#0045F9]">
               <AssistantRobotIcon className="w-4 h-4" />
             </div>
-            <div className="bg-white border border-gray-100 rounded-2xl p-3.5 shadow-xs flex items-center gap-2 text-xs text-[#6B7280]">
-              <span className="w-2 h-2 rounded-full bg-[#0045F9] animate-bounce" />
-              <span className="w-2 h-2 rounded-full bg-[#0045F9] animate-bounce [animation-delay:0.2s]" />
-              <span className="w-2 h-2 rounded-full bg-[#0045F9] animate-bounce [animation-delay:0.4s]" />
-              <span className="ml-1">eStudy AI analyse tes textes officiels...</span>
+            <div role="status" className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-gray-100 bg-white px-4 py-3 text-sm text-[#6B7280] shadow-xs">
+              <Loader2 className="h-4 w-4 animate-spin text-[#0045F9]" />
+              <span>{language === 'en' ? 'eStudy AI is looking into your situation…' : 'eStudy AI regarde ta situation…'}</span>
             </div>
           </div>
         )}
@@ -288,12 +383,14 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
 
       {/* Suggested Quick Questions */}
       {messages.length <= 2 && (
-        <div className="mb-2 overflow-x-auto pb-1 no-scrollbar flex items-center gap-1.5 flex-shrink-0">
+        <div className="no-scrollbar -mx-1 mb-2 flex shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-1">
           {quickQuestions.map((q, idx) => (
             <button
+              type="button"
               key={idx}
+              disabled={isLoading || !historyLoaded}
               onClick={() => handleSend(q)}
-              className="px-2.5 py-1.5 rounded-xl bg-white border border-gray-200 hover:border-[#0045F9] hover:bg-[#EBF0FF] text-[11px] font-semibold text-[#17181C] whitespace-nowrap transition"
+              className={`${ui.chip} ${ui.chipIdle} hover:border-[#0045F9]/40 hover:text-[#0045F9]`}
             >
               {q}
             </button>
@@ -307,23 +404,35 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
           e.preventDefault();
           handleSend();
         }}
-        className="flex items-center gap-2 flex-shrink-0"
+        className="flex items-end gap-2 flex-shrink-0"
       >
         <div className="relative flex-1">
-          <input
-            type="text"
+          <textarea
+            rows={1}
             value={inputText}
+            maxLength={4000}
             onChange={e => setInputText(e.target.value)}
-            placeholder="Pose ta question sur ta vie étudiante en France..."
-            className="w-full pl-4 pr-10 py-3 rounded-2xl bg-white border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] shadow-xs"
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void handleSend();
+              }
+            }}
+            placeholder={language === 'en'
+              ? 'Tell eStudy AI about your situation…'
+              : 'Explique ta situation ou pose ta question…'}
+            aria-label="Message pour eStudy AI"
+            className={`${ui.input} block max-h-32 min-h-12 resize-none field-sizing-content rounded-2xl py-3 shadow-xs`}
           />
         </div>
         <button
           type="submit"
           disabled={!inputText.trim() || isLoading || !historyLoaded}
-          className="w-11 h-11 rounded-2xl bg-[#0045F9] hover:bg-[#0036C8] disabled:opacity-40 text-white flex items-center justify-center transition shadow-md shadow-blue-500/20 active:scale-95 flex-shrink-0"
+          aria-label="Envoyer"
+          title="Envoyer"
+          className={`${ui.btnPrimary} h-12 w-12 shrink-0 rounded-2xl px-0`}
         >
-          <Send className="w-4 h-4" />
+          {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
       </form>
     </div>

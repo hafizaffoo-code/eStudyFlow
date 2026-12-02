@@ -20,7 +20,7 @@ import {
   Filter
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getCurrentYearWorkHours } from '../../services/rulesEngine';
+import { formatWorkHoursPeriod, getWorkHoursInPeriod, getWorkHoursPeriod } from '../../services/rulesEngine';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { COUNTRIES } from '../../data/referenceData';
@@ -82,7 +82,9 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
   ));
   const isAlgerian = profile?.nationality === 'Algérie';
   const maxHours = isEU ? Number.POSITIVE_INFINITY : isAlgerian ? 822.5 : (profile?.annualWorkHoursLimit || 964);
-  const totalHoursWorked = getCurrentYearWorkHours(workLogs);
+  const hoursPeriod = getWorkHoursPeriod(isEU ? undefined : profile?.permitExpiryDate);
+  const totalHoursWorked = getWorkHoursInPeriod(workLogs, hoursPeriod);
+  const hoursPeriodLabel = formatWorkHoursPeriod(hoursPeriod);
   const remainingHours = Math.max(0, maxHours - totalHoursWorked);
   const percentWorked = isEU ? 0 : Math.min(100, Math.round((totalHoursWorked / maxHours) * 100));
 
@@ -118,8 +120,8 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
     }
     if (title.includes('marketing') || title.includes('communication') || company.includes('nova')) {
       return {
-        icon: <Megaphone className="w-5 h-5 text-purple-600" />,
-        bg: 'bg-purple-100/70'
+        icon: <Megaphone className="w-5 h-5 text-[#0045F9]" />,
+        bg: 'bg-[#EBF0FF]/70'
       };
     }
     if (title.includes('bibliothécaire') || title.includes('tuteur') || company.includes('médiathèque') || company.includes('livre')) {
@@ -270,7 +272,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
           placeholder="Rechercher"
-          className="w-full pl-9 pr-9 py-2.5 rounded-2xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] bg-white shadow-2xs"
+          className="w-full pl-9 pr-9 py-2.5 rounded-2xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10 bg-white shadow-2xs"
         />
         {searchQuery && (
           <button
@@ -393,11 +395,11 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
       {/* Job Cards List (Screen 4) */}
       <div className="space-y-3">
         {jobsLoading ? (
-          <p className="rounded-3xl bg-white p-8 text-center text-xs text-[#6B7280]">Chargement des offres…</p>
+          <p className="rounded-2xl bg-white p-8 text-center text-xs text-[#6B7280]">Chargement des offres…</p>
         ) : jobsError ? (
-          <p role="alert" className="rounded-3xl bg-white p-8 text-center text-xs text-red-700">{jobsError}</p>
+          <p role="alert" className="rounded-2xl bg-white p-8 text-center text-xs text-red-700">{jobsError}</p>
         ) : filteredJobs.length === 0 ? (
-          <div className="bg-white rounded-3xl p-8 text-center border border-gray-100 shadow-xs">
+          <div className="bg-white rounded-2xl p-8 text-center border border-gray-100 shadow-xs">
             <Briefcase className="w-10 h-10 text-gray-400 mx-auto mb-2" />
             <h3 className="text-sm font-bold text-[#17181C]">{jobs.length ? 'Aucune offre trouvée' : 'Aucune offre publiée'}</h3>
             <p className="text-xs text-[#6B7280] mt-1">
@@ -416,7 +418,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
             return (
               <div
                 key={job.id}
-                className="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-xs hover:border-gray-200 transition"
+                className="bg-white rounded-2xl p-4 sm:p-5 border border-gray-100 shadow-xs hover:border-gray-200 transition"
               >
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-start gap-3 min-w-0">
@@ -435,7 +437,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
                           <MapPin className="w-3 h-3" />
                           <span>{job.city}</span>
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF0FF] text-[#0045F9]">
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EBF0FF] text-[#0045F9]">
                           {contractLabel}
                         </span>
                       </div>
@@ -476,7 +478,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
             <div className="min-w-0 flex-1">
               <span className="block text-xs font-extrabold text-[#17181C]">Suivre ton quota d’heures de travail</span>
               <span className="mt-1 block text-[11px] text-[#6B7280]">
-                {totalHoursWorked} h déclarées cette année
+                {totalHoursWorked} h déclarées {hoursPeriodLabel}
                 {isEU ? ' • Aucun plafond étudiant lié au titre' : ` • ${remainingHours} h restantes sur ${maxHours} h`}
               </span>
             </div>
@@ -496,10 +498,10 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
       {/* Modal: Job Offer Detail */}
       {selectedJob && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EBF0FF] text-[#0045F9]">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EBF0FF] text-[#0045F9]">
                   {selectedJob.contractType === 'job_etudiant' ? 'Job étudiant' : selectedJob.contractType === 'alternance' ? 'Alternance' : 'CDI / CDD'}
                 </span>
                 <h3 className="text-lg font-extrabold text-[#17181C] mt-1">
@@ -555,7 +557,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
                 href={selectedJob.applyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 py-2.5 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/20 cursor-pointer"
+                className="flex-1 py-2.5 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
               >
                 <span>Postuler</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -588,14 +590,14 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
       {/* Modal: Suivi de mes heures (Legal quota 964h / 822.5h) */}
       {showHoursTracker && (
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-extrabold text-base text-[#17181C]">Suivi de mes heures légales</h3>
                 <p className="text-xs text-[#6B7280]">
                   {isEU
                     ? 'Aucun plafond étudiant lié au titre de séjour ne s’applique aux citoyens UE.'
-                    : `Quota annuel indicatif : ${maxHours} h (${isAlgerian ? 'régime franco-algérien' : 'régime général'})`}
+                    : `Quota indicatif : ${maxHours} h ${hoursPeriodLabel} (${isAlgerian ? 'régime franco-algérien' : 'régime général'})`}
                 </p>
               </div>
               <button
@@ -627,7 +629,9 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
                   ? 'Ce suivi enregistre tes heures déclarées ; vérifie les règles applicables à ta situation.'
                   : percentWorked >= 80
                   ? 'Tu approches du plafond annuel indicatif : vérifie les conditions officielles correspondant à ton titre.'
-                  : 'Le compteur est indicatif. Vérifie les règles actuelles auprès des sources officielles.'}
+                  : hoursPeriod.basis === 'permit'
+                  ? 'Le plafond se compte sur un an à partir de la délivrance de ton titre (ou de la validation du VLS-TS). Période estimée d’après la date d’expiration de ton titre : vérifie-la sur ta carte.'
+                  : 'Ajoute la date d’expiration de ton titre dans ton profil : le plafond se compte sur un an à partir de sa délivrance, pas par année civile.'}
               </p>
             </div>
 
@@ -652,7 +656,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
                     <div key={log.id} className="p-2.5 rounded-xl border border-gray-100 bg-white flex items-center justify-between text-xs">
                       <div>
                         <div className="font-bold text-[#17181C]">{log.company}</div>
-                        <div className="text-[10px] text-gray-500">{log.date} • {log.contractType}</div>
+                        <div className="text-[11px] text-gray-500">{log.date} • {log.contractType}</div>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-[#0045F9]">{log.hours} h</span>
@@ -671,7 +675,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
 
             <button
               onClick={() => setShowAddHoursModal(true)}
-              className="w-full py-3 rounded-xl bg-[#0045F9] text-white text-xs font-bold hover:bg-[#0036C8] transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-blue-500/20"
+              className="w-full py-3 rounded-xl bg-[#0045F9] text-white text-xs font-bold hover:bg-[#0036C8] transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md"
             >
               <Plus className="w-4 h-4" />
               <span>Déclarer des heures travaillées</span>
@@ -683,7 +687,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
       {/* Sub-Modal: Add Work Hours */}
       {showAddHoursModal && (
         <div className="fixed inset-0 z-60 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 space-y-3">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-gray-100 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm text-[#17181C]">Ajouter des heures</h3>
               <button
@@ -705,7 +709,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
                   required
                   value={logHours}
                   onChange={e => setLogHours(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
 
@@ -718,7 +722,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
                   placeholder="Nom de l’employeur"
                   value={logCompany}
                   onChange={e => setLogCompany(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
 
@@ -729,7 +733,7 @@ export const JobsTab: React.FC<JobsTabProps> = () => {
                   required
                   value={logDate}
                   onChange={e => setLogDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9] focus:ring-4 focus:ring-[#0045F9]/10"
                 />
               </div>
 

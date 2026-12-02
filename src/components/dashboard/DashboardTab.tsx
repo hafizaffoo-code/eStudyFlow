@@ -12,11 +12,16 @@ import {
   ExternalLink,
   AlertCircle,
   X,
-  Search
+  Search,
+  Loader2,
+  UserRoundPen,
 } from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { ui } from '../common/ui';
 import { AssistantRobotIcon } from '../common/AssistantRobotIcon';
 import { useAuth } from '../../context/AuthContext';
-import { computePermitStatus, getCurrentYearWorkHours } from '../../services/rulesEngine';
+import { computePermitStatus, getWorkHoursInPeriod, getWorkHoursPeriod } from '../../services/rulesEngine';
+import { FEATURES } from '../../config/features';
 import { rankNewsForProfile } from '../../services/newsRelevance';
 import { COUNTRIES } from '../../data/referenceData';
 import { NewsItem } from '../../types';
@@ -118,7 +123,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const circleOffset = circleCircumference - (circleCircumference * progressRatio);
 
   // Total work hours
-  const totalHoursWorked = getCurrentYearWorkHours(workLogs);
+  const totalHoursWorked = getWorkHoursInPeriod(workLogs, getWorkHoursPeriod(profile.permitExpiryDate));
 
   // News categories & filter
   const newsCategories = [
@@ -148,193 +153,213 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       : new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(parsed);
   };
 
+  const deadlineTone = isEU || !profile.permitExpiryDate
+    ? { tile: 'bg-gray-100 text-[#4B5563]', text: 'text-[#17181C]' }
+    : permitStatus.badgeColor === 'red'
+    ? { tile: 'bg-red-50 text-[#E5484D]', text: 'text-red-700' }
+    : permitStatus.badgeColor === 'amber'
+    ? { tile: 'bg-amber-50 text-amber-600', text: 'text-amber-700' }
+    : { tile: 'bg-emerald-50 text-[#22A06B]', text: 'text-emerald-700' };
+
   return (
-    <div className="space-y-4 pb-24 animate-in fade-in duration-200 max-w-lg mx-auto">
-      
+    <div className="mx-auto max-w-3xl space-y-4 animate-in fade-in">
+
       {/* ================= GREETING HEADER ================= */}
-      <div className="pt-1">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-[#17181C] tracking-tight">
-          Bonjour{userGreetingName ? ` ${userGreetingName}` : ''} 👋
+      <div className="pb-1">
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#17181C] sm:text-3xl">
+          {`Bonjour${userGreetingName ? ` ${userGreetingName}` : ''}`}
         </h1>
-        <p className="text-xs sm:text-sm text-[#6B7280] mt-0.5">
+        <p className="mt-1 text-sm text-[#6B7280]">
           Voici ce qui compte pour toi aujourd'hui.
         </p>
       </div>
 
       {(!profile.nationality || !profile.city || profile.visaType === 'Je ne sais pas') && (
-        <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-          <h2 className="text-sm font-bold text-[#17181C]">Complète ta situation réelle</h2>
-          <p className="mt-1 text-xs text-[#6B7280]">Ajoute ta nationalité, ta ville et ton statut pour générer tes démarches personnalisées.</p>
-          <button onClick={onOpenProfile} className="mt-3 rounded-xl bg-[#0045F9] px-4 py-2 text-xs font-bold text-white">
+        <div className="flex flex-col gap-3 rounded-2xl border border-blue-100 bg-[#EBF0FF]/60 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <UserRoundPen className="mt-0.5 h-5 w-5 shrink-0 text-[#0045F9]" />
+            <div>
+              <h2 className="text-sm font-bold text-[#17181C]">Complète ta situation réelle</h2>
+              <p className="mt-0.5 text-xs text-[#4B5563]">Ajoute ta nationalité, ta ville et ton statut pour générer tes démarches personnalisées.</p>
+            </div>
+          </div>
+          <button type="button" onClick={onOpenProfile} className={`${ui.btnPrimary} ${ui.sizeSm} shrink-0`}>
             Renseigner mon profil
           </button>
         </div>
       )}
 
-      {/* ================= CARTE 1 : MON PARCOURS ================= */}
-      <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-xs">
-        <div className="text-xs font-bold text-[#17181C] mb-3">Mon parcours</div>
-        
-        <div className="flex items-center gap-4 sm:gap-6">
-          {/* Circular Progress Ring */}
-          <div className="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 flex items-center justify-center">
-            <svg className="w-full h-full -rotate-90" viewBox="0 0 76 76">
-              <circle 
-                cx="38" 
-                cy="38" 
-                r="30" 
-                stroke="#E5E7EB" 
-                strokeWidth="6" 
-                fill="none" 
-              />
-              <circle
-                cx="38"
-                cy="38"
-                r="30"
-                stroke="#0045F9"
-                strokeWidth="6"
-                strokeDasharray={circleCircumference}
-                strokeDashoffset={circleOffset}
-                strokeLinecap="round"
-                fill="none"
-                className="transition-all duration-700 ease-out"
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-sm sm:text-base font-extrabold text-[#17181C] leading-none">
-                {completedTasksCount} / {totalTasksCount}
-              </span>
-              <span className="text-[9px] text-[#6B7280] mt-0.5">terminées</span>
+      <div className="grid gap-4 md:grid-cols-2">
+        {/* ================= CARTE 1 : MON PARCOURS ================= */}
+        <section className={`${ui.card} flex flex-col p-5`}>
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-[#6B7280]">Mon parcours</h2>
+
+          <div className="flex flex-1 items-center gap-4">
+            {/* Circular Progress Ring */}
+            <div
+              className="relative flex h-20 w-20 shrink-0 items-center justify-center"
+              role="img"
+              aria-label={`${completedTasksCount} / ${totalTasksCount}`}
+            >
+              <svg className="h-full w-full -rotate-90" viewBox="0 0 76 76" aria-hidden="true">
+                <circle cx="38" cy="38" r="30" stroke="#EEF0F3" strokeWidth="7" fill="none" />
+                <circle
+                  cx="38"
+                  cy="38"
+                  r="30"
+                  stroke="#0045F9"
+                  strokeWidth="7"
+                  strokeDasharray={circleCircumference}
+                  strokeDashoffset={circleOffset}
+                  strokeLinecap="round"
+                  fill="none"
+                  className="transition-all duration-700 ease-out"
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-base font-extrabold leading-none tabular-nums text-[#17181C]">
+                  {completedTasksCount}/{totalTasksCount}
+                </span>
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold leading-snug text-[#17181C] sm:text-base">
+                {totalTasksCount ? `${completedTasksCount} démarches sur ${totalTasksCount} terminées` : 'Aucune démarche personnalisée pour le moment'}
+              </p>
+              <p className="mt-1 text-xs text-[#6B7280]">
+                {totalTasksCount && completedTasksCount >= totalTasksCount
+                  ? 'Toutes tes démarches sont terminées.'
+                  : 'Ta progression est calculée à partir de tes démarches enregistrées.'}
+              </p>
             </div>
           </div>
 
-          {/* Text & Link */}
-          <div className="flex-1 min-w-0">
-            <div className="font-extrabold text-[#17181C] text-sm sm:text-base leading-snug">
-              {totalTasksCount ? `${completedTasksCount} démarches sur ${totalTasksCount} terminées` : 'Aucune démarche personnalisée pour le moment'}
+          <button type="button" onClick={() => onNavigateTab('tasks')} className={`${ui.link} group mt-4 self-start text-sm`}>
+            <span>Continuer mon parcours</span>
+            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </section>
+
+        {/* ================= CARTE 2 : MA PROCHAINE DÉMARCHE ================= */}
+        <section className={`${ui.card} flex flex-col p-5`}>
+          <h2 className="mb-4 text-xs font-semibold uppercase tracking-wide text-[#6B7280]">Ma prochaine démarche</h2>
+          <div className="flex flex-1 items-start gap-3">
+            <div className={ui.iconTile}>
+              <FileText className="h-5 w-5" />
             </div>
-            <p className="text-xs text-[#6B7280] mt-1">
-              {totalTasksCount && completedTasksCount >= totalTasksCount
-                ? 'Toutes tes démarches sont terminées.'
-                : 'Ta progression est calculée à partir de tes démarches enregistrées.'}
-            </p>
-            <button
-              onClick={() => onNavigateTab('tasks')}
-              className="mt-2.5 text-xs font-bold text-[#0045F9] hover:underline flex items-center gap-1 group cursor-pointer"
-            >
-              <span>Continuer mon parcours</span>
-              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-            </button>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-bold leading-snug text-[#17181C]">
+                {nextTask ? nextTask.title : 'Aucune démarche enregistrée'}
+              </h3>
+              <p className="mt-1 line-clamp-2 text-xs text-[#6B7280]">
+                {nextTask?.shortDescription || 'Renseigne ton profil pour obtenir des démarches adaptées.'}
+              </p>
+            </div>
           </div>
-        </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('tasks')}
+            className={`${ui.btnPrimary} ${ui.sizeMd} mt-4 w-full`}
+          >
+            <span>Voir ma démarche</span>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </section>
       </div>
 
-      {/* ================= CARTE 2 : MA PROCHAINE DÉMARCHE ================= */}
-      <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-xs">
-        <div className="flex items-start gap-3.5 mb-4">
-          <div className="w-10 h-10 rounded-2xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center shrink-0 mt-0.5">
-            <FileText className="w-5 h-5" />
+      <div className="grid gap-4 md:grid-cols-2">
+        {/* ================= CARTE 3 : PROCHAINE ÉCHÉANCE ================= */}
+        <button
+          type="button"
+          onClick={onOpenCalendar}
+          className={`${ui.cardInteractive} group flex items-center gap-3 p-4`}
+        >
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${deadlineTone.tile}`}>
+            <Calendar className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="text-[11px] text-[#6B7280] block mb-0.5">Ma prochaine démarche</span>
-            <h3 className="text-base font-bold text-[#17181C] leading-snug">
-              {nextTask ? nextTask.title : 'Aucune démarche enregistrée'}
-            </h3>
-            <p className="text-xs text-[#6B7280] mt-1">
-              {nextTask?.shortDescription || 'Renseigne ton profil pour obtenir des démarches adaptées.'}
-            </p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => onNavigateTab('tasks')}
-          className="w-full py-3 px-4 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] active:scale-[0.99] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/20 cursor-pointer"
-        >
-          <span>Voir ma démarche</span>
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* ================= CARTE 3 : PROCHAINE ÉCHÉANCE ================= */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-xs flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center shrink-0">
-            <Calendar className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
             <div className="text-xs text-[#6B7280]">Prochaine échéance :</div>
-            <div className="text-sm font-extrabold text-red-600 truncate">
+            <div className={`line-clamp-2 text-sm font-bold ${deadlineTone.text}`}>
               {isEU ? 'Citoyen européen' : profile.permitExpiryDate ? permitStatus.statusText : 'Échéance à renseigner'}
             </div>
           </div>
-        </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#0045F9] transition-transform group-hover:translate-x-0.5" />
+        </button>
+
+        {/* ================= CARTE 5 : UNE QUESTION ? ================= */}
         <button
-          onClick={onOpenCalendar}
-          className="shrink-0 px-3 py-1.5 rounded-full bg-[#EBF0FF] text-[#0045F9] hover:bg-blue-100 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+          type="button"
+          onClick={() => onNavigateTab('ai')}
+          className={`${ui.cardInteractive} group flex items-center gap-3 p-4`}
         >
-          <span>Voir le calendrier</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <div className={ui.iconTile}>
+            <AssistantRobotIcon className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold text-[#17181C]">Une question ?</div>
+            <div className="line-clamp-2 text-xs text-[#6B7280]">
+              eStudy AI t'aide à comprendre tes démarches.
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#0045F9] transition-transform group-hover:translate-x-0.5" />
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={() => onNavigateTab('jobs')}
-        className="w-full rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-xs transition hover:border-blue-200 hover:bg-blue-50/30"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#EBF0FF] text-[#0045F9]">
+      {FEATURES.jobs && (
+        <button
+          type="button"
+          onClick={() => onNavigateTab('jobs')}
+          className={`${ui.cardInteractive} group flex w-full items-center gap-3 p-4`}
+        >
+          <div className={ui.iconTile}>
             <Briefcase className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-[#17181C]">Emploi étudiant</div>
             <div className="text-xs text-[#6B7280]">
               {isEU
-                ? `${totalHoursWorked} h suivies cette année`
+                ? `${totalHoursWorked} h suivies sur la période`
                 : `${totalHoursWorked} h suivies sur ${profile.annualWorkHoursLimit || 964} h`}
             </div>
           </div>
-          <span className="flex items-center gap-1 text-xs font-bold text-[#0045F9]">
+          <span className="flex items-center gap-1 text-xs font-semibold text-[#0045F9]">
             <Clock className="h-3.5 w-3.5" />
             Voir
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-4 w-4" />
           </span>
-        </div>
-      </button>
+        </button>
+      )}
 
-      {/* ================= CARTE 4 : INFOS "ACTUALITÉS ET SOURCES" ================= */}
-      <div className="bg-white rounded-3xl p-5 border border-gray-100 shadow-xs space-y-4">
-        {/* Section Header */}
-        <div className="flex items-start justify-between gap-2">
+      {/* ================= CARTE 4 : ACTUALITÉS ET SOURCES ================= */}
+      <section className={`${ui.card} space-y-4 p-5`}>
+        <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center shrink-0">
-              <Newspaper className="w-5 h-5" />
+            <div className={ui.iconTile}>
+              <Newspaper className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#17181C] leading-tight">
+              <h2 className="text-base font-bold leading-tight text-[#17181C]">
                 Actualités & sources officielles
               </h2>
-              <p className="text-[11px] text-[#6B7280] mt-0.5">
+              <p className="mt-0.5 text-xs text-[#6B7280]">
                 Informations récentes classées selon ta situation
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('news')}
-            className="shrink-0 text-xs font-bold text-[#0045F9] hover:underline"
-          >
+          <button type="button" onClick={() => onNavigateTab('news')} className={`${ui.link} shrink-0 text-sm`}>
             Toutes
           </button>
         </div>
 
         {/* Guarantee Banner */}
-        <div className="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-100 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-[#22A06B] font-bold">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2 font-semibold text-emerald-700">
+            <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>Sources officielles uniquement</span>
           </div>
-          <span className="text-[10px] text-[#6B7280] font-medium hidden xs:inline text-right">
+          <span className="hidden text-right text-[11px] text-[#6B7280] xs:inline">
             {newsLoading && !news.length
               ? 'Actualisation…'
               : `${profileNews.length} actualité${profileNews.length > 1 ? 's' : ''} pour ton profil`}
@@ -347,25 +372,27 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </span>
         </div>
         {newsTranslationUnavailable && (
-          <p role="status" className="text-[11px] text-[#6B7280]">
+          <p role="status" className="text-xs text-[#6B7280]">
             Les articles sont affichés en français, leur langue source officielle.
           </p>
         )}
 
         {(newsError || unavailableNewsSources.length > 0) && (
-          <div className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">
+          <div className={`${ui.alertWarning} flex items-start justify-between gap-3`}>
             <p role={newsError ? 'alert' : 'status'}>
               {newsError || `Certaines sources officielles sont temporairement indisponibles : ${unavailableNewsSources.join(', ')}.`}
             </p>
             {newsError && (
               <button
                 type="button"
+                disabled={newsLoading}
                 onClick={() => {
                   setNewsLoading(true);
                   setNewsRefreshKey(key => key + 1);
                 }}
-                className="shrink-0 font-bold text-[#0045F9]"
+                className={`${ui.link} shrink-0`}
               >
+                {newsLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Réessayer
               </button>
             )}
@@ -374,35 +401,36 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
         {/* Search input */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
           <input
-            type="text"
+            type="search"
+            aria-label="Rechercher une actualité ou démarche..."
             placeholder="Rechercher une actualité ou démarche..."
             value={newsSearchQuery}
             onChange={e => setNewsSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-3 py-1.5 bg-[#F8F9FB] rounded-xl border border-gray-200 text-xs text-[#17181C] placeholder:text-gray-400 focus:outline-hidden focus:border-[#0045F9] transition"
+            className={`${ui.input} bg-[#F8F9FB] py-2 pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden`}
           />
           {newsSearchQuery && (
             <button
+              type="button"
+              aria-label="Effacer la recherche"
               onClick={() => setNewsSearchQuery('')}
-              className="absolute right-2.5 top-2 text-gray-400 hover:text-gray-600 p-0.5"
+              className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600"
             >
-              <X className="w-3 h-3" />
+              <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+        <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
           {newsCategories.map(cat => (
             <button
               key={cat.id}
+              type="button"
+              aria-pressed={selectedNewsCategory === cat.id}
               onClick={() => setSelectedNewsCategory(cat.id)}
-              className={`px-3 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
-                selectedNewsCategory === cat.id
-                  ? 'bg-[#0045F9] text-white shadow-xs'
-                  : 'bg-[#F8F9FB] text-[#6B7280] border border-gray-100 hover:bg-gray-100'
-              }`}
+              className={`${ui.chip} ${selectedNewsCategory === cat.id ? ui.chipActive : ui.chipIdle}`}
             >
               {cat.label}
             </button>
@@ -410,55 +438,65 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
 
         {/* News Items List */}
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {newsLoading && !news.length ? (
-            <p className="p-4 text-center text-xs text-[#6B7280]">Chargement des actualités officielles…</p>
+            <div role="status" aria-label="Chargement des actualités officielles…" className="space-y-2">
+              {[0, 1, 2].map(index => (
+                <div key={index} className="animate-pulse space-y-2 rounded-xl border border-gray-100 p-3.5">
+                  <div className="h-3 w-24 rounded bg-gray-100" />
+                  <div className="h-3.5 w-4/5 rounded bg-gray-100" />
+                  <div className="h-3 w-full rounded bg-gray-100" />
+                </div>
+              ))}
+            </div>
           ) : displayedNews.length > 0 ? (
             displayedNews.map(item => (
-              <div
+              <button
+                type="button"
                 key={item.id}
                 onClick={() => setSelectedArticle(item)}
-                className="p-3.5 rounded-2xl bg-[#F8F9FB] border border-gray-100/90 hover:border-[#0045F9]/30 hover:bg-blue-50/20 transition cursor-pointer group space-y-1.5"
+                className="group block w-full space-y-1.5 rounded-xl border border-gray-100 bg-white p-3.5 text-left transition hover:border-[#0045F9]/30 hover:bg-[#F8F9FB]"
               >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-extrabold flex items-center gap-1 ${
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                     item.importance === 'urgent'
-                      ? 'bg-red-100 text-[#E5484D]'
+                      ? 'bg-red-50 text-red-700'
                       : item.importance === 'recommended'
                       ? 'bg-[#EBF0FF] text-[#0045F9]'
-                      : 'bg-gray-200/70 text-[#4B5563]'
+                      : 'bg-gray-100 text-[#4B5563]'
                   }`}>
-                    {item.importance === 'urgent' && <AlertCircle className="w-2.5 h-2.5" />}
+                    {item.importance === 'urgent' && <AlertCircle className="h-3 w-3" />}
                     {item.importance === 'urgent' ? 'Important' : 'Information'}
                   </span>
 
-                  <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                    <Calendar className="w-2.5 h-2.5" />
+                  <span className="flex items-center gap-1 text-[11px] text-gray-400">
+                    <Calendar className="h-3 w-3" />
                     {formattedNewsDate(item.date)}
                   </span>
                 </div>
 
-                <h3 className="text-xs sm:text-sm font-bold text-[#17181C] group-hover:text-[#0045F9] transition leading-snug">
+                <h3 className="text-sm font-semibold leading-snug text-[#17181C] transition-colors group-hover:text-[#0045F9]">
                   {item.title}
                 </h3>
 
-                <p className="text-[11px] text-[#6B7280] line-clamp-2 leading-relaxed">
+                <p className="line-clamp-2 text-xs leading-relaxed text-[#6B7280]">
                   {item.summary}
                 </p>
 
-                <div className="flex items-center justify-between pt-2 border-t border-gray-200/50 text-[10px]">
-                  <div className="flex items-center gap-1 text-[#22A06B] font-semibold truncate">
-                    <ShieldCheck className="w-3 h-3 shrink-0" />
+                <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
+                  <div className="flex min-w-0 items-center gap-1 font-medium text-emerald-700">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.sourceName}</span>
                   </div>
-                  <span className="text-[#0045F9] font-bold shrink-0 flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                    Lire <ChevronRight className="w-3 h-3 inline" />
+                  <span className="flex shrink-0 items-center gap-0.5 font-semibold text-[#0045F9]">
+                    Lire <ChevronRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>
-              </div>
+              </button>
             ))
           ) : (
-            <div className="p-4 rounded-2xl bg-[#F8F9FB] text-center text-xs text-[#6B7280]">
+            <div className={ui.emptyState}>
+              <Newspaper className="mx-auto mb-2 h-6 w-6 text-gray-300" />
               {newsError
                 ? 'Les actualités officielles sont indisponibles pour le moment.'
                 : 'Aucune actualité officielle récente ne correspond à ton profil ou à cette recherche.'}
@@ -469,105 +507,69 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         {/* Expand / Show all button if more than 3 */}
         {filteredNews.length > 3 && (
           <button
+            type="button"
+            aria-expanded={showAllNews}
             onClick={() => setShowAllNews(!showAllNews)}
-            className="w-full py-2 px-3 rounded-xl bg-[#F8F9FB] hover:bg-gray-100 text-[#0045F9] text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
+            className={`${ui.btnSecondary} ${ui.sizeMd} w-full`}
           >
             <span>{showAllNews ? 'Réduire la liste' : `Voir les ${filteredNews.length} actualités`}</span>
-            {showAllNews ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {showAllNews ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
         )}
-      </div>
-
-      {/* ================= CARTE 5 : UNE QUESTION ? (DERNIÈRE POSITION) ================= */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-gray-100 shadow-xs flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-            <AssistantRobotIcon className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-[#17181C]">Une question ?</div>
-            <div className="text-xs text-[#6B7280] truncate">
-              eStudy AI t'aide à comprendre tes démarches.
-            </div>
-          </div>
-        </div>
-        <button
-          onClick={() => onNavigateTab('ai')}
-          className="shrink-0 text-xs font-bold text-[#0045F9] hover:underline flex items-center gap-1 cursor-pointer"
-        >
-          <span>Poser une question</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
-      </div>
+      </section>
 
       {/* ================= ARTICLE DETAIL MODAL ================= */}
       {selectedArticle && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3.5 sm:p-4 overflow-y-auto animate-in fade-in"
-          onClick={() => setSelectedArticle(null)}
-        >
-          <div 
-            className="w-full max-w-lg rounded-3xl bg-white p-5 sm:p-7 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto ios-scroll animate-in zoom-in-95"
-            onClick={e => e.stopPropagation()}
-          >
-            <button
-              onClick={() => setSelectedArticle(null)}
-              className="absolute top-4 right-4 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2 mb-3">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#EBF0FF] text-[#0045F9] text-[10px] font-bold">
+        <Modal
+          onClose={() => setSelectedArticle(null)}
+          icon={<Newspaper className="h-5 w-5" />}
+          title={selectedArticle.title}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[#EBF0FF] px-2 py-0.5 text-[11px] font-semibold text-[#0045F9]">
                 {selectedArticle.category.replace('_', ' ').toUpperCase()}
               </span>
-              <span className="text-xs text-gray-400">{formattedNewsDate(selectedArticle.date)}</span>
-            </div>
-
-            <h2 className="text-lg md:text-xl font-bold text-[#17181C] leading-snug mb-3">
-              {selectedArticle.title}
-            </h2>
-
-            <div className="p-3 bg-[#F8F9FB] rounded-xl text-xs text-[#17181C] font-semibold mb-4 leading-relaxed border border-gray-100">
-              {selectedArticle.summary}
-            </div>
-
-            {hasDistinctArticleContent(selectedArticle.summary, selectedArticle.content) && (
-              <div className="text-xs text-[#4B5563] leading-relaxed space-y-3 mb-6">
-                <p>{selectedArticle.content}</p>
-              </div>
-            )}
-
-            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-xs mb-4">
-              <div>
-                <div className="font-bold text-emerald-950 flex items-center gap-1">
-                  <ShieldCheck className="w-4 h-4 text-[#22A06B]" />
-                  Source certifiée
-                </div>
-                <div className="text-[11px] text-emerald-800">{selectedArticle.sourceName}</div>
-              </div>
-              <span className="text-[10px] text-emerald-700">Vérifié le {selectedArticle.lastVerified}</span>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
-              <button
-                onClick={() => setSelectedArticle(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer"
-              >
+              <span>{formattedNewsDate(selectedArticle.date)}</span>
+            </span>
+          }
+          footer={
+            <>
+              <button type="button" onClick={() => setSelectedArticle(null)} className={`${ui.btnGhost} ${ui.sizeMd}`}>
                 Fermer
               </button>
               <a
                 href={selectedArticle.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                className={`${ui.btnPrimary} ${ui.sizeMd}`}
               >
                 <span>Accéder au site officiel</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="h-4 w-4" />
               </a>
+            </>
+          }
+        >
+          <p className="mb-4 rounded-xl border border-gray-100 bg-[#F8F9FB] p-3.5 text-sm font-medium leading-relaxed text-[#17181C]">
+            {selectedArticle.summary}
+          </p>
+
+          {hasDistinctArticleContent(selectedArticle.summary, selectedArticle.content) && (
+            <div className="mb-5 space-y-3 text-sm leading-relaxed text-[#4B5563]">
+              <p>{selectedArticle.content}</p>
             </div>
+          )}
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/70 p-3.5 text-xs">
+            <div>
+              <div className="flex items-center gap-1 font-semibold text-emerald-900">
+                <ShieldCheck className="h-4 w-4 text-[#22A06B]" />
+                Source certifiée
+              </div>
+              <div className="text-xs text-emerald-800">{selectedArticle.sourceName}</div>
+            </div>
+            <span className="text-[11px] text-emerald-700">Vérifié le {selectedArticle.lastVerified}</span>
           </div>
-        </div>
+        </Modal>
       )}
 
     </div>

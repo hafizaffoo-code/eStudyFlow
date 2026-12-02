@@ -5,11 +5,17 @@ import { fileURLToPath } from 'url';
 import { defineConfig, Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import dotenv from 'dotenv';
-import { AssistantHistoryItem, AssistantProfile, generateAssistantReply } from './assistant-service.ts';
+import {
+  ASSISTANT_BODY_LIMIT_BYTES,
+  AssistantRequestError,
+  generateAssistantReply,
+  parseAssistantRequest,
+} from './assistant-service.ts';
 import { isWithinAssistantRateLimit, verifyFirebaseIdToken } from './server-auth.ts';
 import { getOfficialNewsForLanguage } from './official-news-service.ts';
 
-dotenv.config();
+// override: a changed .env must win over values loaded before Vite restarted.
+dotenv.config({ override: true, quiet: true });
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 
 function sendJson(res: import('http').ServerResponse, status: number, data: unknown) {
@@ -49,7 +55,7 @@ function apiServerPlugin(): Plugin {
         req.on('data', chunk => {
           if (tooLarge) return;
           body += chunk.toString();
-          if (Buffer.byteLength(body) > 32 * 1024) {
+          if (Buffer.byteLength(body) > ASSISTANT_BODY_LIMIT_BYTES) {
             tooLarge = true;
             sendJson(res, 413, { error: 'request_too_large' });
           }
@@ -87,33 +93,15 @@ async function handleAssistantRequest(
   }
 
   try {
-    const parsed = JSON.parse(body || '{}') as {
-      message?: unknown;
-      profile?: AssistantProfile;
-      history?: unknown;
-      language?: unknown;
-    };
-    if (typeof parsed.message !== 'string' || !parsed.message.trim() || parsed.message.length > 2000) {
-      sendJson(res, 400, { error: 'invalid_message' });
-      return;
-    }
-    const history = Array.isArray(parsed.history)
-      ? parsed.history.slice(-4).filter((entry: unknown): entry is AssistantHistoryItem =>
-        Boolean(entry)
-        && typeof entry === 'object'
-        && ['user', 'assistant'].includes(String((entry as { role?: unknown }).role))
-        && typeof (entry as { content?: unknown }).content === 'string'
-        && (entry as { content: string }).content.length <= 2000)
-      : [];
-    if (parsed.language !== undefined && parsed.language !== 'fr' && parsed.language !== 'en') {
-      sendJson(res, 400, { error: 'invalid_language' });
-      return;
-    }
-    const reply = await generateAssistantReply(parsed.message.trim(), parsed.profile || {}, history, parsed.language === 'en' ? 'en' : 'fr');
+    const reply = await generateAssistantReply(parseAssistantRequest(JSON.parse(body || '{}')));
     sendJson(res, 200, reply);
   } catch (error) {
     if (error instanceof Error && error.message === 'assistant_not_configured') {
       sendJson(res, 503, { error: error.message });
+      return;
+    }
+    if (error instanceof AssistantRequestError) {
+      sendJson(res, 400, { error: error.message });
       return;
     }
     if (error instanceof SyntaxError) {

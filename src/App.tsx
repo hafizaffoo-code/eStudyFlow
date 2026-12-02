@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Header } from './components/layout/Header';
 import { BottomNav, NavTab } from './components/layout/BottomNav';
@@ -8,6 +9,7 @@ import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { AppLogo } from './components/common/AppLogo';
 import { LandingPage } from './components/landing/LandingPage';
 import { LanguageProvider, withI18n } from './context/LanguageContext';
+import { FEATURES } from './config/features';
 
 const TasksTab = lazy(() => import('./components/tasks/TasksTab').then(module => ({ default: withI18n(module.TasksTab) })));
 const JobsTab = lazy(() => import('./components/jobs/JobsTab').then(module => ({ default: withI18n(module.JobsTab) })));
@@ -29,12 +31,19 @@ function MainApp() {
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
+  const navigate = useCallback((tab: NavTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0 });
+  }, []);
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F8F9FB] flex flex-col items-center justify-center p-4">
-        <AppLogo size="lg" className="animate-pulse mb-3" />
-        <div className="text-sm font-bold text-[#17181C]">eStudyFlow</div>
-        <p className="text-xs text-[#6B7280] mt-1">Préparation de ton espace personnalisé...</p>
+      <div role="status" className="min-h-screen bg-[#F8F9FB] flex flex-col items-center justify-center gap-3 p-4">
+        <AppLogo size="lg" />
+        <div className="flex items-center gap-2 text-sm text-[#6B7280]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#0045F9]" />
+          <span>Préparation de ton espace personnalisé...</span>
+        </div>
       </div>
     );
   }
@@ -60,8 +69,12 @@ function MainApp() {
 
   return (
     <div className="min-h-screen bg-[#F8F9FB] text-[#17181C] flex flex-col selection:bg-[#EBF0FF] selection:text-[#0045F9]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#0045F9] focus:shadow-lg">Aller au contenu</a>
       {/* Top Header */}
       <Header
+        activeTab={activeTab}
+        onNavigate={navigate}
+        tasksBadge={pendingTasksCount}
         onOpenCalendar={() => setShowCalendar(true)}
         onOpenDocuments={() => setShowDocuments(true)}
         onOpenNotifications={() => setShowNotifications(true)}
@@ -69,30 +82,35 @@ function MainApp() {
       />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-4xl w-full mx-auto px-3.5 sm:px-4 pt-3 sm:pt-6 pb-24 sm:pb-20 mb-safe">
+      <main id="main" className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-5 pt-4 sm:pt-8 pb-28 md:pb-12 mb-safe">
         {dataError && (
-          <p role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          <p role="alert" className="mx-auto mb-4 max-w-2xl rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-xs text-red-800">
             {dataError}
           </p>
         )}
         {activeTab === 'home' && (
           <DashboardTab
-            onNavigateTab={tab => setActiveTab(tab)}
+            onNavigateTab={navigate}
             onOpenCalendar={() => setShowCalendar(true)}
             onOpenDocuments={() => setShowDocuments(true)}
             onOpenProfile={() => setShowProfile(true)}
           />
         )}
 
-        <Suspense fallback={<p role="status" className="py-8 text-center text-xs text-[#6B7280]">Chargement…</p>}>
+        <Suspense fallback={
+          <div role="status" className="flex items-center justify-center gap-2 py-16 text-sm text-[#6B7280]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#0045F9]" />
+            <span>Chargement…</span>
+          </div>
+        }>
           {activeTab === 'tasks' && (
             <TasksTab
               onOpenCalendar={() => setShowCalendar(true)}
               onOpenDocuments={() => setShowDocuments(true)}
             />
           )}
-          {activeTab === 'jobs' && <JobsTab />}
-          {activeTab === 'news' && <NewsTab />}
+          {FEATURES.jobs && activeTab === 'jobs' && <JobsTab />}
+          {activeTab === 'news' && <NewsTab onBack={() => navigate('home')} />}
           {activeTab === 'ai' && <AssistantTab />}
         </Suspense>
       </main>
@@ -100,7 +118,7 @@ function MainApp() {
       {/* Mobile Bottom Navigation */}
       <BottomNav
         activeTab={activeTab}
-        onChangeTab={tab => setActiveTab(tab)}
+        onChangeTab={navigate}
         tasksBadge={pendingTasksCount}
       />
 

@@ -1,4 +1,4 @@
-# Guide de mise en production — eStudyFlow
+# Guide de mise en production de eStudyFlow
 
 Ce document t'est destiné. Je t'explique étape par étape comment passer l'application de la version de test locale à une vraie version en ligne, avec une vraie base de données, des offres d'emploi, l'assistant IA et un site accessible partout.
 
@@ -13,7 +13,7 @@ Ce document t'est destiné. Je t'explique étape par étape comment passer l'app
 
 ---
 
-## Étape 0 — Récupérer le projet à jour
+## Étape 0 : Récupérer le projet à jour
 
 Sur ton ordinateur :
 
@@ -27,7 +27,7 @@ npm install
 
 ---
 
-## Étape 1 — Créer le projet Firebase (la vraie base de données)
+## Étape 1 : Créer le projet Firebase (la vraie base de données)
 
 1. Va sur https://console.firebase.google.com avec ton compte Google et clique **« Créer un projet »**.
 2. Nom suggéré : `estudyflow-prod`. Décoche Google Analytics. Clique **Créer**.
@@ -41,7 +41,7 @@ npm install
 
 ---
 
-## Étape 2 — Brancher le code sur la vraie base
+## Étape 2 : Brancher le code sur la vraie base
 
 ### 2a. Remplacer la config
 
@@ -85,7 +85,7 @@ Puis vérifie dans la console Firebase → **Firestore Database** : tu dois voir
 
 ---
 
-## Étape 3 — Remplir les offres d'emploi
+## Étape 3 : Remplir les offres d'emploi
 
 L'onglet « Trouver un emploi » lit la collection `jobs` de Firestore, vide au départ. Il faut y ajouter de **vraies offres** (jamais de lien de candidature inventé).
 
@@ -114,7 +114,7 @@ L'onglet « Trouver un emploi » lit la collection `jobs` de Firestore, vide au 
 
 ---
 
-## Étape 4 — Activer l'assistant IA (eStudy AI)
+## Étape 4 : Activer l'assistant IA (eStudy AI)
 
 1. Va sur https://aistudio.google.com → **Get API key** → **Create API key**.
 2. Crée un fichier `.env` à la racine du projet (à côté de `package.json`) avec :
@@ -130,7 +130,7 @@ GEMINI_MODEL=gemini-3.1-flash-lite
 
 ---
 
-## Étape 5 — Mettre le site en ligne (Render, gratuit)
+## Étape 5 : Mettre le site en ligne (Render, gratuit)
 
 1. Envoie le projet sur GitHub :
 
@@ -163,7 +163,7 @@ git push
 
 ---
 
-## Étape 6 — Après le lancement
+## Étape 6 : Après le lancement
 
 - [ ] **Offres** : mets à jour la collection `jobs` régulièrement (au moins hebdomadaire).
 - [ ] **Politique de confidentialité** : à rédiger avant d'ouvrir aux utilisateurs (données Firebase, actualités scrapées, usage de Gemini).
@@ -185,7 +185,7 @@ npm start                   # servir la version buildée (comme en prod)
 firebase deploy --only firestore:rules   # déployer les règles
 ```
 
-## Si tu bloques — demande de l'aide à ton IA
+## Si tu bloques : demande de l'aide à ton IA
 
 Quand une commande échoue ou qu'une étape ne fonctionne pas, ton IA intégrée (Copilot dans VS Code) a accès à tout ton projet : c'est elle qui doit diagnostiquer et corriger.
 
@@ -204,7 +204,7 @@ corrige le problème. Ne t'éloigne pas des instructions du guide.
 
 3. **Laisse l'IA modifier le code**, puis relance la commande pour vérifier.
 4. Si l'IA propose un correctif, demande-lui aussi : *« Explique-moi en une phrase ce que tu as changé et pourquoi. »* Comme ça tu apprends au passage.
-5. Si après 2 ou 3 essais l'IA n'y arrive pas, note l'étape concernée et passe à la suivante — on verra plus tard. Ne reste pas coincé.
+5. Si après 2 ou 3 essais l'IA n'y arrive pas, note l'étape concernée et passe à la suivante, on verra plus tard. Ne reste pas coincé.
 
 ## Glossaire
 

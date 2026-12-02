@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
-import { 
-  X, 
-  User, 
-  Globe2, 
-  MapPin, 
-  GraduationCap, 
-  Calendar, 
-  ShieldCheck, 
-  LogOut, 
-  Edit3, 
-  Check,
+import {
+  Globe2,
+  MapPin,
+  GraduationCap,
+  Calendar,
+  LogOut,
+  Edit3,
   Pencil,
+  Download,
+  Loader2,
+  IdCard,
+  Trash2,
+  Send,
 } from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { ui } from '../common/ui';
 import { useAuth } from '../../context/AuthContext';
 import { FRENCH_CITIES, COUNTRIES } from '../../data/referenceData';
 import { StudyLevel, StudentStatus, VisaType } from '../../types';
@@ -45,6 +48,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
   const [recoveryMessage, setRecoveryMessage] = useState<string | null>(null);
   const [recoverySaving, setRecoverySaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   // Edit form state
   const [editName, setEditName] = useState(profile?.displayName || '');
@@ -229,24 +233,79 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3.5 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-3xl bg-white p-5 sm:p-8 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto ios-scroll animate-in zoom-in-95">
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      onClose();
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
-        {/* Profile Header */}
-        <div className="flex items-center gap-3.5 mb-5">
-          <div className="relative h-14 w-14 shrink-0">
-            <div className="h-full w-full overflow-hidden rounded-2xl border border-blue-200 bg-[#EBF0FF] text-xl font-black text-[#0045F9] shadow-xs flex items-center justify-center">
+  const startEditing = () => {
+    setEditName(profile.displayName || '');
+    setEditNationality(profile.nationality);
+    setEditCity(profile.city);
+    setEditSchool(profile.school);
+    setEditExpiry(profile.permitExpiryDate);
+    setEditVisa(profile.visaType);
+    setEditStatus(profile.studentStatus);
+    setEditStudyLevel(profile.studyLevel);
+    setEditStudyField(profile.studyField);
+    setSaveError(null);
+    setIsEditing(true);
+  };
+
+  const notProvided = 'Non renseigné';
+  const initial = (profile.displayName || profile.username || 'E').charAt(0).toUpperCase();
+  const studyLine = [profile.school, profile.studyLevel, profile.studyField].filter(Boolean).join(' · ');
+  const infoRows = [
+    { icon: Globe2, label: 'Nationalité', value: profile.nationality },
+    { icon: MapPin, label: 'Ville & Préfecture', value: profile.city },
+    { icon: IdCard, label: 'Titre / Visa', value: profile.visaType },
+    { icon: Calendar, label: 'Expiration titre', value: profile.permitExpiryDate },
+    { icon: GraduationCap, label: 'Formation & Établissement', value: studyLine },
+  ];
+  const sectionTitle = 'mb-3 text-xs font-semibold uppercase tracking-wide text-[#6B7280]';
+
+  return (
+    <Modal
+      onClose={onClose}
+      title="Mon profil"
+      description={`@${profile.username || 'utilisateur'}`}
+      footer={
+        user ? (
+          <>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              disabled={loggingOut}
+              className={`${ui.btnSecondary} ${ui.sizeMd} mr-auto text-[#E5484D] hover:border-red-200 hover:bg-red-50`}
+            >
+              {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+              <span>Se déconnecter</span>
+            </button>
+            <button type="button" onClick={onClose} className={`${ui.btnGhost} ${ui.sizeMd}`}>
+              Fermer
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={onClose} className={`${ui.btnPrimary} ${ui.sizeMd}`}>
+            Fermer
+          </button>
+        )
+      }
+    >
+      <div className="space-y-6">
+        {/* Identity */}
+        <div className="flex items-center gap-4">
+          <div className="relative h-16 w-16 shrink-0">
+            <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#EBF0FF] text-xl font-bold text-[#0045F9] ring-1 ring-[#0045F9]/15">
               {profile.photoURL ? (
                 <img src={profile.photoURL} alt="Photo de profil" className="h-full w-full object-cover" />
               ) : (
-                profile.flag || '🇫🇷'
+                initial
               )}
             </div>
             <button
@@ -255,9 +314,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               disabled={photoSaving}
               aria-label={profile.photoURL ? 'Modifier la photo de profil' : 'Ajouter une photo de profil'}
               title={profile.photoURL ? 'Modifier la photo' : 'Ajouter une photo'}
-              className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#0045F9] text-white shadow-sm transition hover:bg-[#0036C8] disabled:opacity-60"
+              className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#0045F9] text-white shadow-sm transition-colors hover:bg-[#0036C8]"
             >
-              <Pencil className="h-3 w-3" />
+              {photoSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Pencil className="h-3.5 w-3.5" />}
             </button>
             <input
               ref={photoInputRef}
@@ -267,62 +326,36 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               onChange={event => void handlePhotoChange(event)}
             />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-[#17181C]">
-                {profile.displayName || 'Mon Profil Étudiant'}
-              </h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#EBF0FF] text-[#0045F9] text-[10px] font-bold">
-                {profile.nationality}
-              </span>
-            </div>
-            <p className="text-xs text-[#6B7280]">@{profile.username || 'utilisateur'}</p>
-            {photoSaving && <p role="status" className="text-[11px] text-[#6B7280]">Enregistrement de la photo…</p>}
-            {profile.photoURL && (
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold text-[#17181C]">
+              {profile.displayName || 'Mon Profil Étudiant'}
+            </p>
+            {profile.nationality && (
+              <p className="mt-0.5 text-sm text-[#6B7280]">{profile.nationality}</p>
+            )}
+            {photoSaving && <p role="status" className="text-xs text-[#6B7280]">Enregistrement de la photo…</p>}
+            {profile.photoURL && !photoSaving && (
               <button
                 type="button"
                 onClick={() => void handleRemovePhoto()}
-                disabled={photoSaving}
-                className="mt-1 text-[11px] font-medium text-[#0045F9] hover:underline disabled:opacity-50"
+                className={`${ui.link} mt-1 text-xs`}
               >
                 Retirer la photo
               </button>
             )}
           </div>
         </div>
-        {photoError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">{photoError}</p>}
-
-        <section className="mb-5 rounded-2xl border border-gray-100 bg-[#F8F9FB] p-3.5">
-          <h3 className="mb-2 text-xs font-bold text-[#17181C]">Langue de l’application</h3>
-          <div className="flex gap-2">
-            {(['fr', 'en'] as const).map(option => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={language === option}
-                onClick={() => void setLanguage(option)}
-                className={`min-h-10 flex-1 rounded-xl border px-3 text-xs font-bold transition ${
-                  language === option
-                    ? 'border-[#0045F9] bg-[#EBF0FF] text-[#0045F9]'
-                    : 'border-gray-200 bg-white text-[#6B7280] hover:bg-gray-50'
-                }`}
-              >
-                {option === 'fr' ? '🇫🇷 Français' : '🇬🇧 English'}
-              </button>
-            ))}
-          </div>
-          {languageError && <p role="alert" className="mt-2 text-xs text-red-700">{languageError}</p>}
-        </section>
+        {photoError && <p role="alert" className={ui.alertError}>{photoError}</p>}
 
         {user && !user.isAnonymous && user.email?.endsWith('@accounts.estudyflow.invalid') && (
-          <form onSubmit={handleRecoveryEmail} className="mb-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <form onSubmit={handleRecoveryEmail} className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <div>
-              <h3 className="text-xs font-bold text-[#17181C]">Ajouter une adresse de récupération</h3>
-              <p className="mt-1 text-[11px] leading-relaxed text-[#6B7280]">
+              <h3 className="text-sm font-bold text-[#17181C]">Ajouter une adresse de récupération</h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#4B5563]">
                 Ce compte utilise un ancien identifiant sans adresse e-mail récupérable. Confirme ton mot de passe et ajoute une adresse valide pour pouvoir réinitialiser ton mot de passe.
               </p>
             </div>
-            <label className="block text-xs font-semibold text-[#17181C]">
+            <label className={ui.label}>
               Adresse e-mail
               <input
                 type="email"
@@ -330,10 +363,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                 autoComplete="email"
                 value={recoveryEmail}
                 onChange={event => setRecoveryEmail(event.target.value)}
-                className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-[#0045F9] focus:outline-hidden"
+                className={`${ui.input} mt-1.5 font-normal`}
               />
             </label>
-            <label className="block text-xs font-semibold text-[#17181C]">
+            <label className={ui.label}>
               Mot de passe actuel
               <input
                 type="password"
@@ -341,309 +374,221 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                 autoComplete="current-password"
                 value={recoveryPassword}
                 onChange={event => setRecoveryPassword(event.target.value)}
-                className="mt-1 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm focus:border-[#0045F9] focus:outline-hidden"
+                className={`${ui.input} mt-1.5 font-normal`}
               />
             </label>
-            {recoveryError && <p role="alert" className="text-xs text-red-700">{recoveryError}</p>}
-            {recoveryMessage && <p role="status" className="text-xs text-green-800">{recoveryMessage}</p>}
-            <button
-              type="submit"
-              disabled={recoverySaving}
-              className="w-full rounded-xl bg-[#0045F9] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#0036C8] disabled:opacity-50"
-            >
+            {recoveryError && <p role="alert" className={ui.alertError}>{recoveryError}</p>}
+            {recoveryMessage && <p role="status" className={ui.alertSuccess}>{recoveryMessage}</p>}
+            <button type="submit" disabled={recoverySaving} className={`${ui.btnPrimary} ${ui.sizeMd} w-full`}>
+              {recoverySaving && <Loader2 className="h-4 w-4 animate-spin" />}
               {recoverySaving ? 'Envoi du lien...' : 'Vérifier cette adresse'}
             </button>
           </form>
         )}
 
-        {/* Info Grid */}
-        {!isEditing ? (
-          <div className="space-y-3 mb-6">
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="p-3 bg-[#F8F9FB] rounded-2xl border border-gray-100">
-                <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Nationalité</span>
-                <span className="font-bold text-[#17181C] flex items-center gap-1.5">
-                  <span className="text-sm">{profile.flag}</span>
-                  {profile.nationality}
-                </span>
-              </div>
-
-              <div className="p-3 bg-[#F8F9FB] rounded-2xl border border-gray-100">
-                <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Ville & Préfecture</span>
-                <span className="font-bold text-[#17181C] flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#0045F9]" />
-                  {profile.city}
-                </span>
-              </div>
-
-              <div className="p-3 bg-[#F8F9FB] rounded-2xl border border-gray-100">
-                <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Titre / Visa</span>
-                <span className="font-bold text-[#17181C] truncate block">
-                  {profile.visaType}
-                </span>
-              </div>
-
-              <div className="p-3 bg-[#F8F9FB] rounded-2xl border border-gray-100">
-                <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Expiration titre</span>
-                <span className="font-bold text-[#17181C] flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#0045F9]" />
-                  {profile.permitExpiryDate}
-                </span>
-              </div>
-
-              <div className="p-3 bg-[#F8F9FB] rounded-2xl border border-gray-100 col-span-2">
-                <span className="text-[10px] uppercase font-bold text-gray-400 block mb-0.5">Formation & Établissement</span>
-                <span className="font-bold text-[#17181C] flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-[#0045F9]" />
-                  {profile.school} • {profile.studyLevel} ({profile.studyField})
-                </span>
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                setEditName(profile.displayName || '');
-                setEditNationality(profile.nationality);
-                setEditCity(profile.city);
-                setEditSchool(profile.school);
-                setEditExpiry(profile.permitExpiryDate);
-                setEditVisa(profile.visaType);
-                setEditStatus(profile.studentStatus);
-                setEditStudyLevel(profile.studyLevel);
-                setEditStudyField(profile.studyField);
-                setIsEditing(true);
-              }}
-              className="w-full py-2.5 rounded-xl border border-gray-200 text-xs font-bold text-[#17181C] hover:bg-gray-50 transition flex items-center justify-center gap-1.5"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Modifier mes informations</span>
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3 mb-6 text-xs">
-            {saveError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-700">{saveError}</p>}
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Nom / Prénom</label>
-              <input
-                type="text"
-                value={editName}
-                onChange={e => setEditName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Pays d'origine & nationalité</label>
-              <select
-                value={editNationality}
-                onChange={e => setEditNationality(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              >
-                <option value="">Choisir un pays</option>
-                {COUNTRIES.map(c => (
-                  <option key={c.code + c.name} value={c.name}>
-                    {c.flag} {c.name} ({c.continent})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Statut actuel</label>
-              <select
-                value={editStatus}
-                onChange={e => setEditStatus(e.target.value as StudentStatus)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              >
-                <option value="preparing">Préparation du départ</option>
-                <option value="recent_arrival">Arrivée récente</option>
-                <option value="already_student">Étudiant en France</option>
-                <option value="renewal">Renouvellement du titre</option>
-                <option value="finishing">Fin d’études</option>
-                <option value="job_hunting">Recherche d’emploi</option>
-                <option value="other">Autre</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Titre ou visa</label>
-              <select
-                value={editVisa}
-                onChange={e => setEditVisa(e.target.value as VisaType)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              >
-                <option>VLS-TS étudiant</option>
-                <option>Carte de séjour étudiant</option>
-                <option>Carte de séjour pluriannuelle</option>
-                <option>Passeport européen / citoyen UE</option>
-                <option>Autre</option>
-                <option>Je ne sais pas</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Ville</label>
-              <select
-                value={editCity}
-                onChange={e => setEditCity(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              >
-                <option value="">Choisir une ville</option>
-                {FRENCH_CITIES.map(c => (
-                  <option key={c.name} value={c.name}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Établissement</label>
-              <input
-                type="text"
-                value={editSchool}
-                onChange={e => setEditSchool(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Niveau d’études</label>
-              <select
-                value={editStudyLevel}
-                onChange={e => setEditStudyLevel(e.target.value as StudyLevel)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              >
-                <option>Licence</option>
-                <option>Bachelor</option>
-                <option>Master</option>
-                <option>Doctorat</option>
-                <option>Classe Prépa / BTS</option>
-                <option>Autre</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Domaine d’études</label>
-              <input
-                type="text"
-                value={editStudyField}
-                onChange={e => setEditStudyField(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              />
-            </div>
-            <div>
-              <label className="block font-bold text-[#17181C] mb-1">Date d'expiration du titre</label>
-              <input
-                type="date"
-                value={editExpiry}
-                onChange={e => setEditExpiry(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-hidden focus:border-[#0045F9]"
-              />
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setIsEditing(false)}
-                className="flex-1 py-2 rounded-xl border border-gray-200 font-bold text-gray-700"
-              >
-                Annuler
+        {/* Info */}
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className={`${sectionTitle} mb-0`}>Mes informations</h3>
+            {!isEditing && (
+              <button type="button" onClick={startEditing} className={`${ui.link} text-sm`}>
+                <Edit3 className="h-4 w-4" />
+                <span>Modifier</span>
               </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-                className="flex-1 py-2 rounded-xl bg-[#0045F9] text-white font-bold disabled:opacity-50"
-              >
-                {saving ? 'Enregistrement…' : 'Enregistrer'}
-              </button>
-            </div>
+            )}
           </div>
-        )}
 
-        {/* Action Buttons */}
-        <div className="space-y-2 pt-2">
-          {user ? (
-            <button
-              type="button"
-              onClick={async () => {
-                await logout();
-                onClose();
-              }}
-              className="w-full py-2.5 rounded-xl border border-red-200 text-xs font-bold text-[#E5484D] hover:bg-red-50 transition flex items-center justify-center gap-1.5"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Se déconnecter</span>
-            </button>
+          {!isEditing ? (
+            <dl className="divide-y divide-gray-100 rounded-xl border border-gray-100">
+              {infoRows.map(row => (
+                <div key={row.label} className="flex items-start gap-3 px-3.5 py-3">
+                  <row.icon className="mt-0.5 h-4 w-4 shrink-0 text-[#0045F9]" aria-hidden="true" />
+                  <dt className="w-32 shrink-0 pt-px text-xs leading-5 text-[#6B7280] sm:w-40">{row.label}</dt>
+                  <dd className={`min-w-0 flex-1 break-words text-sm font-medium leading-5 ${row.value ? 'text-[#17181C]' : 'text-gray-400'}`}>
+                    {row.value || notProvided}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           ) : (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full py-2.5 rounded-xl bg-[#0045F9] text-white text-xs font-bold shadow-xs hover:bg-[#0036C8] transition"
-            >
-              Fermer
-            </button>
+            <div className="space-y-4">
+              {saveError && <p role="alert" className={ui.alertError}>{saveError}</p>}
+              <label className={ui.label}>Nom / Prénom
+                <input type="text" value={editName} onChange={e => setEditName(e.target.value)} className={`${ui.input} mt-1.5 font-normal`} />
+              </label>
+              <label className={ui.label}>Pays d'origine & nationalité
+                <select value={editNationality} onChange={e => setEditNationality(e.target.value)} className={`${ui.input} mt-1.5 font-normal`}>
+                  <option value="">Choisir un pays</option>
+                  {COUNTRIES.map(c => (
+                    <option key={c.code + c.name} value={c.name}>
+                      {c.name} ({c.continent})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className={ui.label}>Statut actuel
+                  <select value={editStatus} onChange={e => setEditStatus(e.target.value as StudentStatus)} className={`${ui.input} mt-1.5 font-normal`}>
+                    <option value="preparing">Préparation du départ</option>
+                    <option value="recent_arrival">Arrivée récente</option>
+                    <option value="already_student">Étudiant en France</option>
+                    <option value="renewal">Renouvellement du titre</option>
+                    <option value="finishing">Fin d’études</option>
+                    <option value="job_hunting">Recherche d’emploi</option>
+                    <option value="other">Autre</option>
+                  </select>
+                </label>
+                <label className={ui.label}>Titre ou visa
+                  <select value={editVisa} onChange={e => setEditVisa(e.target.value as VisaType)} className={`${ui.input} mt-1.5 font-normal`}>
+                    <option>VLS-TS étudiant</option>
+                    <option>Carte de séjour étudiant</option>
+                    <option>Carte de séjour pluriannuelle</option>
+                    <option>Passeport européen / citoyen UE</option>
+                    <option>Autre</option>
+                    <option>Je ne sais pas</option>
+                  </select>
+                </label>
+                <label className={ui.label}>Ville
+                  <select value={editCity} onChange={e => setEditCity(e.target.value)} className={`${ui.input} mt-1.5 font-normal`}>
+                    <option value="">Choisir une ville</option>
+                    {FRENCH_CITIES.map(c => (
+                      <option key={c.name} value={c.name}>{c.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={ui.label}>Date d'expiration du titre
+                  <input type="date" value={editExpiry} onChange={e => setEditExpiry(e.target.value)} className={`${ui.input} mt-1.5 font-normal`} />
+                </label>
+                <label className={ui.label}>Établissement
+                  <input type="text" value={editSchool} onChange={e => setEditSchool(e.target.value)} className={`${ui.input} mt-1.5 font-normal`} />
+                </label>
+                <label className={ui.label}>Niveau d’études
+                  <select value={editStudyLevel} onChange={e => setEditStudyLevel(e.target.value as StudyLevel)} className={`${ui.input} mt-1.5 font-normal`}>
+                    <option>Licence</option>
+                    <option>Bachelor</option>
+                    <option>Master</option>
+                    <option>Doctorat</option>
+                    <option>Classe Prépa / BTS</option>
+                    <option>Autre</option>
+                  </select>
+                </label>
+              </div>
+              <label className={ui.label}>Domaine d’études
+                <input type="text" value={editStudyField} onChange={e => setEditStudyField(e.target.value)} className={`${ui.input} mt-1.5 font-normal`} />
+              </label>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button type="button" onClick={() => setIsEditing(false)} className={`${ui.btnGhost} ${ui.sizeMd}`}>
+                  Annuler
+                </button>
+                <button type="button" onClick={handleSave} disabled={saving} className={`${ui.btnPrimary} ${ui.sizeMd}`}>
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {saving ? 'Enregistrement…' : 'Enregistrer'}
+                </button>
+              </div>
+            </div>
           )}
-        </div>
+        </section>
+
+        {/* Language */}
+        <section>
+          <h3 className={sectionTitle}>Langue de l’application</h3>
+          <div role="group" className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3F4F6] p-1">
+            {(['fr', 'en'] as const).map(option => (
+              <button
+                key={option}
+                type="button"
+                lang={option}
+                aria-pressed={language === option}
+                onClick={() => void setLanguage(option)}
+                className={`h-9 rounded-lg text-sm font-semibold transition-colors ${
+                  language === option ? 'bg-white text-[#0045F9] shadow-xs' : 'text-[#6B7280] hover:text-[#17181C]'
+                }`}
+              >
+                {option === 'fr' ? 'Français' : 'English'}
+              </button>
+            ))}
+          </div>
+          {languageError && <p role="alert" className={`mt-2 ${ui.alertError}`}>{languageError}</p>}
+        </section>
 
         {user && (
-          <div className="mt-5 space-y-4 border-t border-gray-100 pt-4">
+          <>
             <section>
-              <h3 className="mb-2 text-xs font-bold text-[#17181C]">Confidentialité</h3>
-              <button type="button" onClick={() => void handleExport()} disabled={exporting} className="w-full rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-[#0045F9] disabled:opacity-50">
+              <h3 className={sectionTitle}>Confidentialité</h3>
+              <button type="button" onClick={() => void handleExport()} disabled={exporting} className={`${ui.btnSecondary} ${ui.sizeMd}`}>
+                {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                 {exporting ? 'Préparation…' : 'Télécharger mes données'}
               </button>
-              <p className="mt-1 text-[10px] text-[#6B7280]">Export JSON des informations et suivis chargés depuis ton compte.</p>
-              {exportError && <p role="alert" className="mt-1 text-xs text-red-700">{exportError}</p>}
+              <p className={ui.hint}>Export JSON des informations et suivis chargés depuis ton compte.</p>
+              {exportError && <p role="alert" className={`mt-2 ${ui.alertError}`}>{exportError}</p>}
             </section>
 
             <form onSubmit={handleFeedback} className="space-y-2">
-              <label className="block text-xs font-bold text-[#17181C]">Une suggestion pour améliorer eStudyFlow ?
-                <textarea
-                  required
-                  maxLength={2000}
-                  rows={3}
-                  value={idea}
-                  onChange={event => setIdea(event.target.value)}
-                  className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-xs font-normal placeholder:text-gray-400"
-                />
+              <label htmlFor="profile-feedback" className="block text-sm font-semibold text-[#17181C]">
+                Une suggestion pour améliorer eStudyFlow ?
               </label>
-              <button disabled={feedbackSaving} className="rounded-xl bg-[#0045F9] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-                {feedbackSaving ? 'Envoi…' : 'Envoyer mon idée'}
-              </button>
-              {feedbackState && <p role="status" className="text-xs text-[#6B7280]">{feedbackState}</p>}
+              <textarea
+                id="profile-feedback"
+                required
+                maxLength={2000}
+                rows={3}
+                value={idea}
+                onChange={event => setIdea(event.target.value)}
+                className={`${ui.input} resize-none`}
+              />
+              <div className="flex items-center justify-between gap-3">
+                {feedbackState ? <p role="status" className="text-xs text-[#6B7280]">{feedbackState}</p> : <span />}
+                <button type="submit" disabled={feedbackSaving || !idea.trim()} className={`${ui.btnSoft} ${ui.sizeSm} shrink-0`}>
+                  {feedbackSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  {feedbackSaving ? 'Envoi…' : 'Envoyer mon idée'}
+                </button>
+              </div>
             </form>
 
-            <section className="border-t border-gray-100 pt-3">
+            <section className="rounded-xl border border-red-100 p-4">
               {!confirmDeletion ? (
-                <button type="button" onClick={() => setConfirmDeletion(true)} className="text-xs font-bold text-red-600 hover:underline">
-                  Supprimer mon compte et mes données
-                </button>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-[#6B7280]">Cette action supprime définitivement ton compte et ses données.</p>
+                  <button type="button" onClick={() => setConfirmDeletion(true)} className={`${ui.btnGhost} ${ui.sizeSm} text-[#E5484D] hover:bg-red-50 hover:text-red-700`}>
+                    <Trash2 className="h-4 w-4" />
+                    Supprimer mon compte et mes données
+                  </button>
+                </div>
               ) : (
-                <form onSubmit={handleDeleteAccount} className="space-y-2">
-                  <p className="text-xs text-red-700">
+                <form onSubmit={handleDeleteAccount} className="space-y-3">
+                  <p className="text-sm text-red-700">
                     Cette action supprime définitivement ton compte et ses données.
                     {user.isAnonymous ? '' : ' Confirme avec ton mot de passe.'}
                   </p>
                   {!user.isAnonymous && (
-                    <label className="block text-xs font-bold">Mot de passe
+                    <label className={ui.label}>Mot de passe
                       <input
                         required
                         type="password"
                         autoComplete="current-password"
                         value={deletePassword}
                         onChange={event => setDeletePassword(event.target.value)}
-                        className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 font-normal"
+                        className={`${ui.input} mt-1.5 font-normal`}
                       />
                     </label>
                   )}
-                  {deleteError && <p role="alert" className="text-xs text-red-700">{deleteError}</p>}
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => setConfirmDeletion(false)} className="flex-1 rounded-xl border border-gray-200 py-2 text-xs font-bold">
+                  {deleteError && <p role="alert" className={ui.alertError}>{deleteError}</p>}
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setConfirmDeletion(false)} className={`${ui.btnGhost} ${ui.sizeMd}`}>
                       Annuler
                     </button>
-                    <button disabled={deleting} className="flex-1 rounded-xl bg-red-600 py-2 text-xs font-bold text-white disabled:opacity-50">
+                    <button type="submit" disabled={deleting} className={`${ui.btnDanger} ${ui.sizeMd}`}>
+                      {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
                       {deleting ? 'Suppression…' : 'Confirmer'}
                     </button>
                   </div>
                 </form>
               )}
             </section>
-          </div>
+          </>
         )}
       </div>
-    </div>
+    </Modal>
   );
 };

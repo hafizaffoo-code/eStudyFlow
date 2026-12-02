@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { X, FileText, CheckCircle2, AlertTriangle, XCircle, Plus } from 'lucide-react';
+import { FileText, CheckCircle2, AlertTriangle, XCircle, Plus, Loader2 } from 'lucide-react';
+import { Modal } from '../common/Modal';
+import { ui } from '../common/ui';
 import { useAuth } from '../../context/AuthContext';
 import { DocumentStatus } from '../../types';
 
@@ -15,6 +17,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose 
   const [expiryDate, setExpiryDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
@@ -22,12 +25,15 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose 
     const next: DocumentStatus = 
       current === 'ready' ? 'expiring_soon' : 
       current === 'expiring_soon' ? 'missing' : 'ready';
+    setUpdatingId(docId);
     try {
       await updateDocumentStatus(docId, next);
       setError(null);
     } catch (cause) {
       console.error('Could not update document status:', cause);
       setError('Impossible de sauvegarder le statut du document.');
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -52,103 +58,97 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose 
   const readyCount = documents.filter(d => d.status === 'ready').length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3.5 sm:p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-3xl bg-white p-5 sm:p-8 shadow-2xl relative my-auto max-h-[92dvh] overflow-y-auto ios-scroll animate-in zoom-in-95">
-        <button
-          onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-3 mb-2">
-          <div className="w-10 h-10 rounded-2xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-[#17181C]">Mes documents</h2>
-            <p className="text-xs text-[#6B7280]">
-              {readyCount} sur {documents.length} documents prêts
-            </p>
-          </div>
-        </div>
-
-        <div className="my-3 rounded-2xl border border-gray-100 bg-[#F8F9FB] p-3 text-xs leading-relaxed text-[#6B7280]">
+    <Modal
+      onClose={onClose}
+      icon={<FileText className="w-5 h-5" />}
+      title="Mes documents"
+      description={`${readyCount} sur ${documents.length} documents prêts`}
+      footer={
+        <>
+          <span className="mr-auto hidden text-xs text-[#6B7280] sm:inline">Les statuts sont sauvegardés dans ton compte.</span>
+          <button type="button" onClick={onClose} className={`${ui.btnSecondary} ${ui.sizeMd}`}>
+            Fermer
+          </button>
+        </>
+      }
+    >
+        <p className="mb-4 text-xs leading-relaxed text-[#6B7280]">
           Suis les statuts et échéances de tes documents. Les fichiers eux-mêmes ne sont pas téléversés ni stockés.
-        </div>
+        </p>
 
-        <button type="button" onClick={() => setShowForm(value => !value)} className="mb-3 inline-flex items-center gap-1.5 rounded-xl bg-[#0045F9] px-3 py-2 text-xs font-bold text-white">
-          <Plus className="h-3.5 w-3.5" />
-          Ajouter un document
-        </button>
-        {showForm && (
-          <form onSubmit={handleAddDocument} className="mb-3 space-y-2 rounded-2xl border border-gray-100 p-3">
-            <label className="block text-xs font-bold">Nom du document
-              <input required maxLength={100} value={label} onChange={event => setLabel(event.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 font-normal" />
+        {!showForm ? (
+          <button type="button" onClick={() => setShowForm(true)} className={`${ui.btnSoft} ${ui.sizeSm} mb-4`}>
+            <Plus className="h-4 w-4" />
+            Ajouter un document
+          </button>
+        ) : (
+          <form onSubmit={handleAddDocument} className="mb-4 space-y-3 rounded-xl border border-gray-200 bg-[#F8F9FB] p-4">
+            <label className={ui.label}>Nom du document
+              <input autoFocus required maxLength={100} value={label} onChange={event => setLabel(event.target.value)} className={`${ui.input} mt-1.5 font-normal`} />
             </label>
-            <label className="block text-xs font-bold">Date d’expiration (facultative)
-              <input type="date" value={expiryDate} onChange={event => setExpiryDate(event.target.value)} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 font-normal" />
+            <label className={ui.label}>Date d’expiration (facultative)
+              <input type="date" value={expiryDate} onChange={event => setExpiryDate(event.target.value)} className={`${ui.input} mt-1.5 font-normal`} />
             </label>
-            <button disabled={saving} className="rounded-xl bg-[#0045F9] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-              {saving ? 'Enregistrement…' : 'Enregistrer'}
-            </button>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowForm(false)} className={`${ui.btnGhost} ${ui.sizeSm}`}>
+                Annuler
+              </button>
+              <button type="submit" disabled={saving || !label.trim()} className={`${ui.btnPrimary} ${ui.sizeSm}`}>
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {saving ? 'Enregistrement…' : 'Enregistrer'}
+              </button>
+            </div>
           </form>
         )}
-        {error && <p role="alert" className="mb-3 text-xs text-red-700">{error}</p>}
+        {error && <p role="alert" className={`mb-3 ${ui.alertError}`}>{error}</p>}
 
         {/* Documents List */}
-        <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+        <div className="space-y-2">
           {documents.length === 0 ? (
-            <p className="rounded-2xl bg-[#F8F9FB] p-5 text-center text-xs text-[#6B7280]">
+            <div className={ui.emptyState}>
+              <FileText className="mx-auto mb-2 h-6 w-6 text-gray-300" />
               Tu n’as pas encore ajouté de document à suivre.
-            </p>
-          ) : documents.map((doc) => {
-            return (
+            </div>
+          ) : documents.map((doc) => (
               <div
                 key={doc.id}
-                className="p-3.5 rounded-2xl border border-gray-100 bg-white shadow-2xs flex items-center justify-between gap-3 text-xs"
+                className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white p-3.5 text-xs"
               >
-                <div>
-                  <h4 className="font-bold text-[#17181C]">{doc.label}</h4>
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-semibold text-[#17181C]">{doc.label}</h3>
                   {doc.expiryDate && (
-                    <p className="text-[11px] text-[#6B7280]">Expire le : {doc.expiryDate}</p>
+                    <p className="text-xs text-[#6B7280]">Expire le : {doc.expiryDate}</p>
                   )}
                 </div>
 
                 <button
                   type="button"
                   onClick={() => cycleStatus(doc.id, doc.status)}
-                  className={`px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5 transition text-xs ${
+                  disabled={updatingId === doc.id}
+                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
                     doc.status === 'ready'
-                      ? 'bg-green-100 text-[#22A06B] hover:bg-green-200'
+                      ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                       : doc.status === 'expiring_soon'
-                      ? 'bg-amber-100 text-[#F59E0B] hover:bg-amber-200'
-                      : 'bg-red-100 text-[#E5484D] hover:bg-red-200'
+                      ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                      : 'bg-red-50 text-red-700 hover:bg-red-100'
                   }`}
                   title="Changer le statut"
+                  aria-label={`Changer le statut de ${doc.label}`}
                 >
-                  {doc.status === 'ready' && <CheckCircle2 className="w-3.5 h-3.5" />}
-                  {doc.status === 'expiring_soon' && <AlertTriangle className="w-3.5 h-3.5" />}
-                  {doc.status === 'missing' && <XCircle className="w-3.5 h-3.5" />}
+                  {updatingId === doc.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (
+                    <>
+                      {doc.status === 'ready' && <CheckCircle2 className="w-3.5 h-3.5" />}
+                      {doc.status === 'expiring_soon' && <AlertTriangle className="w-3.5 h-3.5" />}
+                      {doc.status === 'missing' && <XCircle className="w-3.5 h-3.5" />}
+                    </>
+                  )}
                   <span>
                     {doc.status === 'ready' ? 'Prêt' : doc.status === 'expiring_soon' ? 'Bientôt expiré' : 'Manquant'}
                   </span>
                 </button>
               </div>
-            );
-          })}
+          ))}
         </div>
-
-        <div className="mt-5 pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
-          <span className="text-[11px] text-[#6B7280]">Les statuts sont sauvegardés dans ton compte.</span>
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-[#17181C] font-semibold"
-          >
-            Fermer
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

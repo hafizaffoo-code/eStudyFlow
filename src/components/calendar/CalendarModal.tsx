@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  X, 
+import {
   Calendar, 
   Clock, 
   Download, 
@@ -12,12 +11,15 @@ import {
   ShieldAlert, 
   ChevronRight,
   Info,
-  ExternalLink
+  ExternalLink,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { computePermitStatus } from '../../services/rulesEngine';
 import { COUNTRIES } from '../../data/referenceData';
 import { useLanguage } from '../../context/LanguageContext';
+import { Modal } from '../common/Modal';
+import { ui } from '../common/ui';
 
 interface CalendarModalProps {
   isOpen: boolean;
@@ -88,6 +90,21 @@ export const CalendarModal: React.FC<CalendarModalProps> = ({ isOpen, onClose })
   const dateLocale = language === 'en' ? 'en-GB' : 'fr-FR';
   const [activeFilter, setActiveFilter] = useState<FilterCategory>('all');
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+  const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
+  const [toggleError, setToggleError] = useState<string | null>(null);
+
+  const handleToggleTask = async (taskId: string) => {
+    setTogglingTaskId(taskId);
+    try {
+      await toggleTaskStatus(taskId);
+      setToggleError(null);
+    } catch (error) {
+      console.error('Could not update task from calendar:', error);
+      setToggleError('Impossible de sauvegarder cette démarche.');
+    } finally {
+      setTogglingTaskId(null);
+    }
+  };
 
   const isEU = Boolean(
     COUNTRIES.some(country => country.name === profile?.nationality && country.isEU) ||
@@ -270,7 +287,7 @@ UID:estudyflow-permit-${profile.userId || 'user'}@estudyflow.fr
 DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z
 DTSTART;VALUE=DATE:${cleanDate}
 DTEND;VALUE=DATE:${cleanDate}
-SUMMARY:⚠️ Expiration Titre de séjour - eStudyFlow
+SUMMARY:Expiration Titre de séjour - eStudyFlow
 DESCRIPTION:Date limite absolue de régularité de ton titre de séjour en France. Dépose ton renouvellement au moins 2 à 4 mois avant sur l'ANEF (https://administration-etrangers-en-france.interieur.gouv.fr).
 BEGIN:VALARM
 TRIGGER:-P60D
@@ -294,7 +311,7 @@ UID:estudyflow-anef-open-${profile.userId || 'user'}@estudyflow.fr
 DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z
 DTSTART;VALUE=DATE:${cleanDate}
 DTEND;VALUE=DATE:${cleanDate}
-SUMMARY:📅 Ouverture recommandée ANEF (Renouvellement titre)
+SUMMARY:Ouverture recommandée ANEF (Renouvellement titre)
 DESCRIPTION:La fenêtre légale recommandée (4 mois avant expiration) est ouverte. Connecte-toi sur l'ANEF avec tes relevés de notes et justificatifs de ressources.
 BEGIN:VALARM
 TRIGGER:-P7D
@@ -313,7 +330,7 @@ UID:estudyflow-task-${t.id}@estudyflow.fr
 DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z
 DTSTART;VALUE=DATE:${cleanDate}
 DTEND;VALUE=DATE:${cleanDate}
-SUMMARY:📌 Échéance démarche : ${t.title.replace(/[\n\r]/g, ' ')}
+SUMMARY:Échéance démarche : ${t.title.replace(/[\n\r]/g, ' ')}
 DESCRIPTION:${(t.shortDescription || t.whyImportant || 'Démarche eStudyFlow').replace(/[\n\r]/g, ' ')}
 BEGIN:VALARM
 TRIGGER:-P2D
@@ -350,51 +367,33 @@ ${icsEvents}END:VCALENDAR`;
   if (!isOpen || !profile) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overflow-hidden animate-in fade-in duration-200">
-      {/* iOS Modal / Bottom-sheet wrapper */}
-      <div className="w-full max-w-xl bg-white max-sm:rounded-t-[32px] sm:rounded-3xl shadow-2xl relative max-h-[92dvh] sm:max-h-[88vh] flex flex-col overflow-hidden animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200">
-        
-        {/* iOS Pull Handle on Mobile */}
-        <div className="pt-2 pb-1 sm:hidden flex justify-center shrink-0">
-          <div className="w-10 h-1.5 bg-gray-300 rounded-full" />
-        </div>
-
-        {/* ================= HEADER ================= */}
-        <div className="px-5 sm:px-6 pt-3 sm:pt-6 pb-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-white">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#EBF0FF] text-[#0045F9] flex items-center justify-center shrink-0 shadow-2xs">
-              <Calendar className="w-5 h-5 text-[#0045F9]" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-extrabold text-[#17181C] tracking-tight truncate">
-                  Mon calendrier
-                </h2>
-                <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#0045F9] text-[10px] font-bold shrink-0">
-                  {allEvents.length} repères
-                </span>
-              </div>
-              <p className="text-xs text-[#6B7280] truncate">
-                Échéances de séjour, délais légaux & démarches
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            aria-label="Fermer mon calendrier"
-            className="p-2 sm:p-2.5 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 active:scale-95 transition shrink-0 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
+    <Modal
+      onClose={onClose}
+      size="lg"
+      icon={<Calendar className="w-5 h-5" />}
+      title="Mon calendrier"
+      description="Échéances de séjour, délais légaux & démarches"
+      footer={
+        <>
+          <span className="mr-auto hidden text-xs text-[#6B7280] sm:inline">
+            {filteredEvents.length} échéance{filteredEvents.length > 1 ? 's' : ''} affichée{filteredEvents.length > 1 ? 's' : ''}
+          </span>
+          <button type="button" onClick={onClose} className={`${ui.btnGhost} ${ui.sizeMd}`}>
+            Fermer
           </button>
-        </div>
+          <button type="button" onClick={handleExportICS} className={`${ui.btnPrimary} ${ui.sizeMd}`}>
+            <Download className="w-4 h-4" />
+            <span>Exporter (.ics)</span>
+          </button>
+        </>
+      }
+    >
+        <div className="space-y-4">
+          {toggleError && <p role="alert" className={ui.alertError}>{toggleError}</p>}
 
-        {/* ================= SCROLLABLE CONTENT ================= */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4 ios-scroll">
-          
           {/* Export success banner */}
           {exportFeedback && (
-            <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-in slide-in-from-top-2">
+            <div role="status" className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 animate-in slide-in-from-top-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span className="font-semibold">{exportFeedback}</span>
             </div>
@@ -435,14 +434,6 @@ ${icsEvents}END:VCALENDAR`;
                   </div>
                 </div>
 
-                {/* Direct Action Button on Key Card */}
-                <button
-                  onClick={handleExportICS}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 active:scale-98 text-[#17181C] text-xs font-bold shadow-2xs transition cursor-pointer self-start sm:self-auto shrink-0"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#0045F9]" />
-                  <span>Exporter (.ics)</span>
-                </button>
               </div>
 
               {/* Progress and milestones with wrap-safe layout */}
@@ -481,52 +472,26 @@ ${icsEvents}END:VCALENDAR`;
             </div>
           )}
 
-          {/* ================= iOS SEGMENTED FILTERS ================= */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 text-xs">
-            <button
-              onClick={() => setActiveFilter('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer ${
-                activeFilter === 'all'
-                  ? 'bg-[#0045F9] text-white shadow-xs'
-                  : 'bg-gray-100 text-[#6B7280] hover:text-[#17181C] hover:bg-gray-200'
-              }`}
-            >
-              Tous ({allEvents.length})
-            </button>
-
-            <button
-              onClick={() => setActiveFilter('urgent')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 flex items-center gap-1 cursor-pointer ${
-                activeFilter === 'urgent'
-                  ? 'bg-red-600 text-white shadow-xs'
-                  : 'bg-red-50 text-red-700 hover:bg-red-100'
-              }`}
-            >
-              <AlertCircle className="w-3 h-3" />
-              <span>Urgents ({urgentCount})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveFilter('prefecture')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer ${
-                activeFilter === 'prefecture'
-                  ? 'bg-[#0045F9] text-white shadow-xs'
-                  : 'bg-gray-100 text-[#6B7280] hover:text-[#17181C] hover:bg-gray-200'
-              }`}
-            >
-              Séjour & ANEF ({prefectureCount})
-            </button>
-
-            <button
-              onClick={() => setActiveFilter('tasks')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0 cursor-pointer ${
-                activeFilter === 'tasks'
-                  ? 'bg-[#0045F9] text-white shadow-xs'
-                  : 'bg-gray-100 text-[#6B7280] hover:text-[#17181C] hover:bg-gray-200'
-              }`}
-            >
-              Checklist & Tâches ({tasksCount})
-            </button>
+          {/* ================= FILTERS ================= */}
+          <div className="no-scrollbar -mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
+            {([
+              { id: 'all', label: 'Tous', count: allEvents.length },
+              { id: 'urgent', label: 'Urgents', count: urgentCount },
+              { id: 'prefecture', label: 'Séjour & ANEF', count: prefectureCount },
+              { id: 'tasks', label: 'Checklist & Tâches', count: tasksCount },
+            ] as { id: FilterCategory; label: string; count: number }[]).map(filter => (
+              <button
+                key={filter.id}
+                type="button"
+                aria-pressed={activeFilter === filter.id}
+                onClick={() => setActiveFilter(filter.id)}
+                className={`${ui.chip} ${activeFilter === filter.id ? ui.chipActive : ui.chipIdle}`}
+              >
+                {filter.id === 'urgent' && <AlertCircle className={`h-3.5 w-3.5 ${activeFilter === filter.id ? '' : 'text-[#E5484D]'}`} />}
+                <span>{filter.label}</span>
+                <span className={`tabular-nums text-[11px] ${activeFilter === filter.id ? 'text-white/80' : 'text-gray-400'}`}>{filter.count}</span>
+              </button>
+            ))}
           </div>
 
           {/* ================= CLASSIFIED EVENTS TIMELINE LIST ================= */}
@@ -545,7 +510,7 @@ ${icsEvents}END:VCALENDAR`;
                     <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
                       {section.title}
                     </h3>
-                    <span className="text-[10px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full">
+                    <span className="text-[11px] font-semibold text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full">
                       {section.count}
                     </span>
                   </div>
@@ -566,7 +531,7 @@ ${icsEvents}END:VCALENDAR`;
                               ? 'bg-red-50/60 border-red-200'
                               : ev.isUrgent
                               ? 'bg-amber-50/50 border-amber-200'
-                              : 'bg-white border-gray-200/80 shadow-2xs hover:border-blue-200'
+                              : 'bg-white border-gray-200/80'
                           }`}
                         >
                           {/* Top Row: Category Label + Date / Countdown Badges */}
@@ -577,7 +542,7 @@ ${icsEvents}END:VCALENDAR`;
                                 isOverdue || ev.color === 'red' ? 'bg-[#E5484D]' :
                                 ev.color === 'amber' ? 'bg-[#F59E0B]' : 'bg-[#0045F9]'
                               }`} />
-                              <span className="text-[10px] font-bold text-[#6B7280] uppercase tracking-wider truncate">
+                              <span className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider truncate">
                                 {ev.categoryLabel}
                               </span>
                             </div>
@@ -585,7 +550,7 @@ ${icsEvents}END:VCALENDAR`;
                             <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
                               {/* Countdown Badge */}
                               {ev.daysRemaining !== null && !ev.isCompleted && (
-                                <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] shrink-0 whitespace-nowrap ${
+                                <span className={`px-2 py-0.5 rounded-md font-bold text-[11px] shrink-0 whitespace-nowrap ${
                                   isOverdue ? 'bg-red-100 text-red-700' :
                                   isToday ? 'bg-blue-100 text-[#0045F9]' :
                                   ev.daysRemaining <= 30 ? 'bg-amber-100 text-amber-800' :
@@ -608,15 +573,21 @@ ${icsEvents}END:VCALENDAR`;
                           <div className="flex items-start gap-2.5 min-w-0">
                             {ev.taskId ? (
                               <button
-                                onClick={() => toggleTaskStatus(ev.taskId!)}
+                                type="button"
+                                role="checkbox"
+                                aria-checked={ev.isCompleted}
+                                disabled={togglingTaskId === ev.taskId}
+                                onClick={() => void handleToggleTask(ev.taskId!)}
                                 aria-label={ev.isCompleted ? 'Marquer comme à faire' : 'Marquer comme fait'}
-                                className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition cursor-pointer border ${
+                                className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 transition border ${
                                   ev.isCompleted 
                                     ? 'bg-[#22A06B] border-[#22A06B] text-white' 
                                     : 'bg-white border-gray-300 hover:border-[#0045F9]'
                                 }`}
                               >
-                                {ev.isCompleted && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                {togglingTaskId === ev.taskId
+                                  ? <Loader2 className="w-3 h-3 animate-spin text-[#0045F9]" />
+                                  : ev.isCompleted && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
                               </button>
                             ) : (
                               <div className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 mt-0.5 ${
@@ -639,7 +610,7 @@ ${icsEvents}END:VCALENDAR`;
                                 </p>
                               )}
                               {ev.actionHint && !ev.isCompleted && (
-                                <div className="mt-2 text-[10px] text-gray-700 bg-[#F8F9FB] rounded-lg p-2 border border-gray-100 flex items-start gap-1.5 min-w-0">
+                                <div className="mt-2 text-[11px] text-gray-700 bg-[#F8F9FB] rounded-lg p-2 border border-gray-100 flex items-start gap-1.5 min-w-0">
                                   <Info className="w-3.5 h-3.5 text-[#0045F9] shrink-0 mt-0.5" />
                                   <span className="break-words min-w-0 flex-1">{ev.actionHint}</span>
                                 </div>
@@ -656,7 +627,7 @@ ${icsEvents}END:VCALENDAR`;
           </div>
 
           {/* Sync Tip box */}
-          <div className="p-3.5 rounded-2xl bg-[#EBF0FF]/70 border border-blue-100 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3.5 rounded-xl bg-[#EBF0FF]/60 border border-blue-100 text-xs flex items-start gap-3">
             <div className="flex items-start sm:items-center gap-2.5 min-w-0">
               <CalendarCheck className="w-5 h-5 text-[#0045F9] shrink-0 mt-0.5 sm:mt-0" />
               <div className="min-w-0">
@@ -668,40 +639,9 @@ ${icsEvents}END:VCALENDAR`;
                 </p>
               </div>
             </div>
-            <button
-              onClick={handleExportICS}
-              className="self-start sm:self-auto shrink-0 px-3 py-1.5 rounded-xl bg-[#0045F9] hover:bg-blue-700 active:scale-95 text-white font-bold text-xs transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Exporter (.ics)</span>
-            </button>
           </div>
         </div>
 
-        {/* ================= FOOTER ================= */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-gray-100 bg-white flex items-center justify-between gap-3 shrink-0 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-          <span className="text-[11px] text-[#6B7280] truncate">
-            {filteredEvents.length} échéance{filteredEvents.length > 1 ? 's' : ''} affichée{filteredEvents.length > 1 ? 's' : ''}
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleExportICS}
-              className="px-3 py-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 active:scale-95 text-[#17181C] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-[#0045F9]" />
-              <span className="hidden sm:inline">Exporter (.ics)</span>
-              <span className="sm:hidden">.ics</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="px-5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 active:scale-95 text-[#17181C] text-xs font-bold transition cursor-pointer"
-            >
-              Fermer
-            </button>
-          </div>
-        </div>
-
-      </div>
-    </div>
+    </Modal>
   );
 };

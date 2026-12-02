@@ -3,11 +3,56 @@ import { COUNTRIES } from '../data/referenceData';
 
 export const WORK_HOURS_TASK_ID = 'task-suivi-heures-travail';
 
-export function getCurrentYearWorkHours(workLogs: WorkLog[], referenceDate = new Date()): number {
-  const year = referenceDate.getFullYear().toString();
-  return workLogs
-    .filter(log => log.date?.startsWith(`${year}-`))
-    .reduce((total, log) => total + (Number.isFinite(log.hours) ? log.hours : 0), 0);
+export interface WorkHoursPeriod {
+  start: string; // YYYY-MM-DD, inclusive
+  end: string; // YYYY-MM-DD, inclusive
+  /** 'permit': yearly window of the residence permit; 'calendar': fallback when no permit date is known. */
+  basis: 'permit' | 'calendar';
+}
+
+const toIsoDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const shiftYears = (date: Date, years: number) => {
+  const shifted = new Date(date);
+  shifted.setFullYear(date.getFullYear() + years);
+  return shifted;
+};
+
+/**
+ * The 964 h (822.5 h for Algerian nationals) student limit counts per year from the day the permit
+ * was issued or the VLS-TS validated (Service-Public F2713: issued 1 Sept 2025 → up to 31 Aug 2026),
+ * not per calendar year. The issue date is not in the profile, so the yearly window is anchored on
+ * the day after the permit's expiry date (a permit ending 31 Aug started on 1 Sept).
+ */
+export function getWorkHoursPeriod(permitExpiryDate?: string, referenceDate = new Date()): WorkHoursPeriod {
+  const today = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  const match = permitExpiryDate?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) {
+    return { start: `${today.getFullYear()}-01-01`, end: `${today.getFullYear()}-12-31`, basis: 'calendar' };
+  }
+
+  const anchor = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1);
+  let offset = today.getFullYear() - anchor.getFullYear();
+  if (shiftYears(anchor, offset) > today) offset -= 1;
+  const start = shiftYears(anchor, offset);
+  const end = shiftYears(anchor, offset + 1);
+  end.setDate(end.getDate() - 1);
+  return { start: toIsoDate(start), end: toIsoDate(end), basis: 'permit' };
+}
+
+export function getWorkHoursInPeriod(workLogs: WorkLog[], period: WorkHoursPeriod): number {
+  const total = workLogs
+    .filter(log => typeof log.date === 'string' && log.date >= period.start && log.date <= period.end)
+    .reduce((sum, log) => sum + (Number.isFinite(log.hours) ? log.hours : 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** Short French label of the counting window, e.g. "du 01/09/2025 au 31/08/2026". */
+export function formatWorkHoursPeriod(period: WorkHoursPeriod): string {
+  if (period.basis === 'calendar') return `en ${period.start.slice(0, 4)}`;
+  const format = (value: string) => value.split('-').reverse().join('/');
+  return `du ${format(period.start)} au ${format(period.end)}`;
 }
 
 export interface PermitStatusDetails {

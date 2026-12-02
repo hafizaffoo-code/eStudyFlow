@@ -42,7 +42,7 @@ export const EmailVerificationPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="bg-white rounded-3xl p-6 shadow-xs border border-gray-100 mb-6">
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-gray-100 mb-6">
           <div className="space-y-4">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-blue-50 border border-blue-100">
               <CheckCircle2 className="w-5 h-5 text-[#22A06B] flex-shrink-0 mt-0.5" />
@@ -84,7 +84,7 @@ export const EmailVerificationPage: React.FC = () => {
           <button
             onClick={handleResendEmail}
             disabled={loading}
-            className="w-full py-3 px-4 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-sm font-semibold shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-xl bg-[#0045F9] hover:bg-[#0036C8] text-white text-sm font-semibold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {loading ? (
               <>

@@ -1,4 +1,4 @@
-# eStudyFlow — MVP
+# eStudyFlow (MVP)
 
 Application web de suivi des démarches étudiantes, des documents, des heures travaillées et des candidatures. Les comptes sont authentifiés par Firebase et leurs données sont enregistrées dans Firestore.
 

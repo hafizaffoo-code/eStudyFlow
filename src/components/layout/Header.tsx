@@ -4,8 +4,14 @@ import { useAuth } from '../../context/AuthContext';
 import { PWAInstallButton } from '../common/PWAInstallButton';
 import { AppLogo } from '../common/AppLogo';
 import { useLanguage } from '../../context/LanguageContext';
+import { ui } from '../common/ui';
+import { NavTab, NavTabIcon, PRIMARY_TABS } from './BottomNav';
+import { LanguageSwitch } from '../common/LanguageSwitch';
 
 interface HeaderProps {
+  activeTab: NavTab;
+  onNavigate: (tab: NavTab) => void;
+  tasksBadge?: number;
   onOpenCalendar: () => void;
   onOpenDocuments: () => void;
   onOpenNotifications: () => void;
@@ -13,13 +19,16 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
+  activeTab,
+  onNavigate,
+  tasksBadge,
   onOpenCalendar,
   onOpenDocuments,
   onOpenNotifications,
   onOpenProfile,
 }) => {
   const { profile, notifications } = useAuth();
-  const { language, setLanguage, languageError } = useLanguage();
+  const { languageError } = useLanguage();
 
   const unreadCount = notifications.filter(notification => {
     if (notification.isRead) return false;
@@ -31,98 +40,109 @@ export const Header: React.FC<HeaderProps> = ({
     return profile?.notificationPreferences?.[key] !== false;
   }).length;
 
-  return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-2xs pt-safe transition-all">
-      <div className="max-w-4xl mx-auto px-2.5 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
-        {/* Brand identity */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <AppLogo size="sm" className="w-7 h-7 sm:w-8 sm:h-8 md:w-9 md:h-9" />
-          <div className="shrink-0">
-            <div>
-              <span className="font-extrabold text-[11px] xs:text-xs sm:text-sm md:text-base tracking-tight text-[#17181C] whitespace-nowrap select-none">
-                eStudyFlow
-              </span>
-            </div>
-            <p className="text-[10px] sm:text-[11px] text-[#6B7280] leading-none hidden sm:block">Ta vie étudiante en France</p>
-          </div>
-        </div>
+  const initial = (profile?.displayName || profile?.username || 'E').charAt(0).toUpperCase();
 
-        {/* Action icons & user profile */}
-        <div className="flex items-center gap-1 sm:gap-1.5 md:gap-2 shrink-0">
-          <div className="flex items-center rounded-lg border border-gray-200 p-0.5" aria-label="App language">
-            {(['fr', 'en'] as const).map(option => (
+  return (
+    <header className="sticky top-0 z-30 border-b border-gray-200/70 bg-white/95 pt-safe backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:h-16 sm:px-5">
+        {/* Brand: back to home */}
+        <button
+          type="button"
+          onClick={() => onNavigate('home')}
+          aria-label="eStudyFlow, retour à l’accueil"
+          className="-ml-1 flex shrink-0 items-center gap-2 rounded-xl p-1 transition-opacity hover:opacity-80"
+        >
+          <AppLogo size="sm" />
+          <span className="hidden text-base font-extrabold tracking-tight text-[#17181C] min-[380px]:inline">eStudyFlow</span>
+        </button>
+
+        {/* Desktop navigation */}
+        <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
+          {PRIMARY_TABS.map(tab => {
+            const isActive = activeTab === tab.id;
+            const badge = tab.id === 'tasks' ? tasksBadge : undefined;
+            return (
               <button
-                key={option}
+                key={tab.id}
                 type="button"
-                aria-label={option === 'fr' ? 'Français' : 'English'}
-                aria-pressed={language === option}
-                onClick={() => void setLanguage(option)}
-                className={`min-h-8 rounded-md px-1.5 text-[10px] font-bold transition sm:px-2 ${
-                  language === option ? 'bg-[#EBF0FF] text-[#0045F9]' : 'text-[#6B7280] hover:bg-gray-50'
+                onClick={() => onNavigate(tab.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-semibold transition-colors ${
+                  isActive ? 'bg-[#EBF0FF] text-[#0045F9]' : 'text-[#4B5563] hover:bg-gray-100 hover:text-[#17181C]'
                 }`}
               >
-                {option.toUpperCase()}
+                <NavTabIcon tab={tab} active={isActive} className="h-4 w-4" />
+                <span>{tab.label}</span>
+                {badge !== undefined && badge > 0 && (
+                  <span className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${isActive ? 'bg-[#0045F9] text-white' : 'bg-gray-200 text-[#4B5563]'}`}>
+                    {badge > 9 ? '9+' : badge}
+                  </span>
+                )}
               </button>
-            ))}
-          </div>
+            );
+          })}
+        </nav>
 
-          {/* PWA Install Button */}
+        {/* Actions */}
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <LanguageSwitch className="mr-1" />
+
           <PWAInstallButton />
 
-          {/* Smart Calendar Shortcut */}
           <button
+            type="button"
             onClick={onOpenCalendar}
             aria-label="Ouvrir mon calendrier et mes échéances"
-            className="p-1.5 sm:p-2 rounded-xl text-[#6B7280] hover:text-[#0045F9] hover:bg-[#EBF0FF] transition relative"
-            title="Mon Calendrier & Échéances"
+            title="Calendrier"
+            className={ui.iconBtn}
           >
-            <Calendar className="w-4 h-4 sm:w-5 sm:h-5" />
+            <Calendar className="h-5 w-5" />
           </button>
 
-          {/* Documents Checklist Shortcut */}
           <button
+            type="button"
             onClick={onOpenDocuments}
             aria-label="Ouvrir mes documents"
-            className="p-1.5 sm:p-2 rounded-xl text-[#6B7280] hover:text-[#0045F9] hover:bg-[#EBF0FF] transition relative"
-            title="Mes Documents"
+            title="Documents"
+            className={ui.iconBtn}
           >
-            <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
+            <FileText className="h-5 w-5" />
           </button>
 
-          {/* Notifications Button */}
           <button
+            type="button"
             onClick={onOpenNotifications}
             aria-label={`Ouvrir mes notifications${unreadCount ? `, ${unreadCount} non lues` : ''}`}
-            className="p-1.5 sm:p-2 rounded-xl text-[#6B7280] hover:text-[#0045F9] hover:bg-[#EBF0FF] transition relative"
-            title="Mes Notifications"
+            title="Notifications"
+            className={`${ui.iconBtn} relative`}
           >
-            <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
+            <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-[#E5484D] text-white text-[9px] sm:text-[10px] font-extrabold flex items-center justify-center animate-pulse">
-                {unreadCount}
+              <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5484D] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white">
+                {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
 
-          {/* Avatar / Profile */}
           <button
+            type="button"
             onClick={onOpenProfile}
             aria-label="Ouvrir mon profil et mes paramètres"
-            className="flex items-center gap-2 pl-1 pr-1.5 py-1 rounded-full hover:bg-gray-100 transition active:scale-95"
-            title="Mon Profil & Paramètres"
+            title="Profil"
+            className="ml-1 rounded-full transition-shadow hover:ring-4 hover:ring-[#EBF0FF]"
           >
-            <div className="w-8 h-8 rounded-full bg-[#EBF0FF] border border-blue-200 text-[#0045F9] font-bold text-xs flex items-center justify-center overflow-hidden">
+            <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[#EBF0FF] text-xs font-bold text-[#0045F9] ring-1 ring-[#0045F9]/15">
               {profile?.photoURL ? (
-                <img src={profile.photoURL} alt="Avatar" className="w-full h-full object-cover" />
+                <img src={profile.photoURL} alt="" className="h-full w-full object-cover" />
               ) : (
-                profile?.displayName ? profile.displayName.charAt(0).toUpperCase() : 'E'
+                initial
               )}
-            </div>
+            </span>
           </button>
         </div>
       </div>
       {languageError && (
-        <p role="alert" className="mx-auto max-w-4xl px-3 pb-2 text-xs text-red-700 sm:px-4">
+        <p role="alert" className="mx-auto max-w-5xl px-3 pb-2 text-xs text-red-700 sm:px-5">
           {languageError}
         </p>
       )}
