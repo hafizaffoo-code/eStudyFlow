@@ -16,6 +16,7 @@ import { COUNTRIES } from '../../data/referenceData';
 import { getWorkHoursInPeriod, getWorkHoursPeriod } from '../../services/rulesEngine';
 import type { JobApplication, StudentProfile, UserDocumentItem, UserTask, WorkLog } from '../../types';
 import { ChatMarkdown } from './ChatMarkdown';
+import { createId } from '../../lib/id';
 
 /** Everything eStudy AI needs to know about the student's situation, without identifiers or contact details. */
 function buildAssistantContext(
@@ -185,7 +186,7 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
     if (!text || isLoading || !historyLoaded || !user) return;
 
     const userMsg: ChatMessage = {
-      id: crypto.randomUUID(),
+      id: createId(),
       sender: 'user',
       text,
       timestamp: new Date().toLocaleTimeString(language === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }),
@@ -223,7 +224,7 @@ Pose une question sur ton titre de séjour, la CAF, l’Assurance Maladie, le tr
       if (!response.ok) throw new Error(data.error || 'assistant_request_failed');
 
       const botMsg: ChatMessage = {
-        id: crypto.randomUUID(),
+        id: createId(),
         sender: 'assistant',
         text: data.text || '',
         sources: data.sources || [],

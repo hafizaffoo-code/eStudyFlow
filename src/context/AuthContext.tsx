@@ -33,6 +33,7 @@ import {
 } from '../types';
 import { generatePersonalizedTasks, WORK_HOURS_TASK_ID } from '../services/rulesEngine';
 import { getStoredLanguage } from '../i18n';
+import { createId } from '../lib/id';
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -408,7 +409,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addTask = async (task: Omit<UserTask, 'id' | 'userId'>) => {
     if (!user) throw new Error('Une session utilisateur est requise.');
-    const id = crypto.randomUUID();
+    const id = createId();
     const newTask: UserTask = { ...task, id, userId: user.uid, isCustom: true };
     await setDoc(doc(db, 'users', user.uid, 'tasks', id), newTask);
     setTasks(current => [newTask, ...current]);
@@ -416,7 +417,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addWorkLog = async (log: Omit<WorkLog, 'id' | 'userId'>) => {
     if (!user) throw new Error('Une session utilisateur est requise.');
-    const id = crypto.randomUUID();
+    const id = createId();
     const newLog: WorkLog = { ...log, id, userId: user.uid, createdAt: new Date().toISOString() };
     await setDoc(doc(db, 'users', user.uid, 'workLogs', id), newLog);
     setWorkLogs(current => [newLog, ...current]);
@@ -441,7 +442,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const addDocument = async (label: string, expiryDate?: string) => {
     if (!user) throw new Error('Une session utilisateur est requise.');
-    const id = crypto.randomUUID();
+    const id = createId();
     const document: UserDocumentItem = {
       id,
       userId: user.uid,
@@ -476,7 +477,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setApplications(current => current.filter(item => item.id !== existing.id));
       return;
     }
-    const id = crypto.randomUUID();
+    const id = createId();
     const application: JobApplication = { id, jobId, status: 'saved', updatedAt: new Date().toISOString() };
     await setDoc(doc(db, 'users', user.uid, 'applications', id), application);
     setApplications(current => [...current, application]);
@@ -485,7 +486,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const markJobApplied = async (jobId: string) => {
     if (!user) throw new Error('Une session utilisateur est requise.');
     const existing = applications.find(item => item.jobId === jobId);
-    const id = existing?.id || crypto.randomUUID();
+    const id = existing?.id || createId();
     const application: JobApplication = { id, jobId, status: 'applied', updatedAt: new Date().toISOString() };
     await setDoc(doc(db, 'users', user.uid, 'applications', id), application);
     setApplications(current => [...current.filter(item => item.id !== id), application]);
